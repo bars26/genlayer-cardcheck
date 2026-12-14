@@ -1,0 +1,28 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "Lumen Garden Concierge",
+  "description": "The official assistant of Lumen Garden: answers questions about the garden, its events and the $LUMEN token.",
+  "image": "https://cardcheck-agents-bars26.vercel.app/agent.svg",
+  "services": [
+    {
+      "name": "web",
+      "endpoint": "https://lumen-garden-bars26.vercel.app/"
+    },
+    {
+      "name": "A2A",
+      "endpoint": "https://cardcheck-agents-bars26.vercel.app/concierge/agent-card.json",
+      "version": "0.3.0"
+    }
+  ],
+  "x402Support": false,
+  "active": true,
+  "registrations": [
+    {
+      "agentId": 2627,
+      "agentRegistry": "eip155:84532:0x8004AA63c570c570eBF15376c0dB199918BFe9Fb"
+    }
+  ],
+  "supportedTrust": [
+    "validation"
+  ]
+}

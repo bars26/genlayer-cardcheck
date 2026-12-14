@@ -1,0 +1,32 @@
+{
+  "chain": "Base Sepolia (84532)",
+  "identity_registry": "0x8004AA63c570c570eBF15376c0dB199918BFe9Fb",
+  "validation_registry": "0x8004C269D0A5647E51E121FeB226200ECE932d55",
+  "validator": "0x7b43bdf73ccfd37c78f47bf17355a4e67d6ebccc",
+  "validator_tx": "0x95e4db48e5ce7d52e10f13feeff741a5d460cd86bd6900f24c678a319c99703f",
+  "relayer": "0x7f34aACED2bCD095262FdC6B198ACeD6Ffcc74c0",
+  "card_check": "0x9008e4A8f74CEF1A5678751471952c01378D607B",
+  "card_check_tx": "0x01a5db868b95a16e518f5c4f96b158099f050a3a5006a4f8286a20fb219f9354",
+  "set_gate_tx": "0x345cd6ded835941b49e19e4672e9a1dea8e2d502bd58f35c09b67812153165e5",
+  "agents": {
+    "tally": {
+      "id": 2626,
+      "register_tx": "0x522d9787f4bbf563dd5817c5fe0aa50e03c9f84d9e94e59fe50788a1d11cb93b"
+    },
+    "concierge": {
+      "id": 2627,
+      "register_tx": "0x687e75c7b3e18a62871b421cbe47c922690bf2fb10a7583af3ef0044c57a4848"
+    },
+    "polyglot": {
+      "id": 2628,
+      "register_tx": "0x8635720482e07e4837e7f3ab0a15e6e2aa0a53b1d05850ccde10e6534cd73e9b"
+    }
+  },
+  "superseded": [
+    {
+      "validator": "0x817066732b036112bddc6d241594d9b032c441fb",
+      "card_check": "0xAf8C6f8509E74D68781Fd7295c0BB8aF96faD812",
+      "why": "string tag; the deployed Validation Registry takes a bytes32 tag"
+    }
+  ]
+}

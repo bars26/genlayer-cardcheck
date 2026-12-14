@@ -1,0 +1,34 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "Lumen Garden Concierge",
+  "description": "Questions about Lumen Garden",
+  "url": "https://cardcheck-agents-bars26.vercel.app/api/a2a/concierge",
+  "version": "1.0.0",
+  "capabilities": {
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "text/plain"
+  ],
+  "skills": [
+    {
+      "id": "hours",
+      "name": "opening_hours",
+      "description": "Tells when Lumen Garden is open",
+      "tags": [
+        "garden"
+      ]
+    },
+    {
+      "id": "token",
+      "name": "token_info",
+      "description": "Answers questions about the $LUMEN token",
+      "tags": [
+        "token"
+      ]
+    }
+  ]
+}

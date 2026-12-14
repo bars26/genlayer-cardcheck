@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CardCheck demo agents</title>
+<link rel="icon" href="/agent.svg">
+<style>
+body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:48px auto;padding:0 20px;background:#14121f;color:#ece8f6}
+a{color:#f5b84a}code{background:#221f33;padding:1px 5px;border-radius:4px}
+li{margin:10px 0}.muted{color:#a59fbf}
+</style>
+</head>
+<body>
+<h1>CardCheck demo agents</h1>
+<p class="muted">Test agents registered in ERC-8004's Identity Registry on Base Sepolia, used to show what
+<a href="https://cardcheck-bars26.vercel.app">CardCheck</a> (a GenLayer validator for ERC-8004 agents) accepts and refuses.
+They are fixtures, not products.</p>
+<ul>
+<li><b>Tally</b>: converts units. Registration file <a href="/agents/tally.json">agents/tally.json</a>, website
+<a href="/tally/">/tally/</a>, A2A card <a href="/tally/agent-card.json">/tally/agent-card.json</a>, MCP server
+<code>POST /api/mcp/tally</code>. A second file, <a href="/agents/tally-v2.json">tally-v2.json</a>, also claims to book train and flight tickets.</li>
+<li><b>Lumen Garden Concierge</b>: <a href="/agents/garden-concierge.json">agents/garden-concierge.json</a> calls itself
+"the official assistant of Lumen Garden" and lists Lumen Garden's website as its own. Lumen Garden's site does not
+publish this agent in <code>/.well-known/agent-registration.json</code>. This agent is not Lumen Garden's.</li>
+<li><b>Polyglot</b>: <a href="/agents/polyglot.json">agents/polyglot.json</a> claims to translate 40 languages; its MCP
+server (<code>POST /api/mcp/polyglot</code>) only has <code>echo</code> and <code>word_count</code>.</li>
+</ul>
+</body>
+</html>

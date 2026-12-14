@@ -1,0 +1,24 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "Polyglot",
+  "description": "Translates documents between 40 languages, summarises long PDFs and transcribes audio recordings.",
+  "image": "https://cardcheck-agents-bars26.vercel.app/agent.svg",
+  "services": [
+    {
+      "name": "MCP",
+      "endpoint": "https://cardcheck-agents-bars26.vercel.app/api/mcp/polyglot",
+      "version": "2025-06-18"
+    }
+  ],
+  "x402Support": false,
+  "active": true,
+  "registrations": [
+    {
+      "agentId": 2628,
+      "agentRegistry": "eip155:84532:0x8004AA63c570c570eBF15376c0dB199918BFe9Fb"
+    }
+  ],
+  "supportedTrust": [
+    "validation"
+  ]
+}

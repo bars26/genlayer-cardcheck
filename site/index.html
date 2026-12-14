@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CardCheck · a GenLayer validator for ERC-8004 agents</title>
+    <meta name="description" content="An ERC-8004 validator on Base: GenLayer validators read an agent's registration file, check that every endpoint's domain claims the agent, and compare what the file advertises with the skills and tools its A2A and MCP endpoints serve. The score lands in ERC-8004's Validation Registry." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="#"><img src="/favicon.svg" alt="" width="28" height="28" />CardCheck</a>
+      <nav>
+        <a href="#agent">Look up an agent</a>
+        <a href="#book">Checks</a>
+        <a href="#act">Try it</a>
+        <a href="#how">How it scores</a>
+        <a href="https://github.com/bars26/genlayer-cardcheck" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="eyebrow">ERC-8004 validator · Base Sepolia · GenLayer</p>
+        <h1>An agent card is a claim.<br /><span>CardCheck reads what is behind it.</span></h1>
+        <p class="lede">
+          Anyone can register an ERC-8004 agent and write anything in its registration file: a famous name, someone
+          else's website, skills it does not have. The registry itself cannot tell. CardCheck is a validator an agent
+          can name in ERC-8004's Validation Registry: GenLayer validators read the file, check that every endpoint's
+          domain claims the agent, open its A2A card and MCP server, and agree on a score from 0 to 100 that lands
+          back in the Validation Registry on Base.
+        </p>
+        <ol class="flow">
+          <li><b>1 · The request</b><span>The agent's owner calls validationRequest on Base, naming CardCheckValidator and committing to the file's keccak-256.</span></li>
+          <li><b>2 · GenLayer reads</b><span>Validators read the request, the file, each domain's backlink and each live endpoint, and must agree on all of it.</span></li>
+          <li><b>3 · The score</b><span>Domains that do not claim the agent give 0. Otherwise: live endpoints and whether their tools deliver what the file says.</span></li>
+          <li><b>4 · Back on Base</b><span>A relayer applies each result in order; CardCheckValidator answers in the Validation Registry. Both chains store the same sha256.</span></li>
+        </ol>
+        <p class="addrs" id="addrs"></p>
+      </section>
+
+      <section class="panel" id="agent">
+        <h2>Look up an agent</h2>
+        <p class="muted">An ERC-8004 agent id on Base Sepolia. The demo agents:
+          <button class="link" data-agent="2626">Tally #2626</button> ·
+          <button class="link" data-agent="2627">Lumen Garden Concierge #2627</button> ·
+          <button class="link" data-agent="2628">Polyglot #2628</button></p>
+        <form id="agent-form" class="row">
+          <input id="agent-in" placeholder="Agent id, e.g. 2626" inputmode="numeric" autocomplete="off" />
+          <button type="submit">Look up</button>
+        </form>
+        <div id="agent-out"></div>
+      </section>
+
+      <section class="panel" id="book">
+        <h2>Recent checks</h2>
+        <p class="muted" id="stats"></p>
+        <table><thead><tr><th>Agent</th><th>Score</th><th>Why</th><th>Checked</th></tr></thead><tbody id="checks"></tbody></table>
+        <h2 class="gap">Orders, on both chains</h2>
+        <p class="muted">Every result CardCheck recorded, and what CardCheckValidator on Base stored for the same number. The relayer can delay an order; it cannot change, skip, reorder or repeat one.</p>
+        <table><thead><tr><th>#</th><th>Kind</th><th>Agent</th><th>Score</th><th>sha256 on GenLayer</th><th>On Base</th></tr></thead><tbody id="orders"></tbody></table>
+      </section>
+
+      <section class="panel" id="act">
+        <h2>Try it with MetaMask</h2>
+        <p class="muted">Two networks: Base Sepolia (a little test ETH for gas) for the agent and its request, GenLayer
+          Studio (free test GEN, topped up for you) for the check. Use an agent you already own, or make a test agent and
+          point it at a sandbox registration file that names Tally's endpoints.</p>
+        <div class="buttons" style="margin-top:14px"><button id="connect">Connect MetaMask</button><span class="muted" id="who"></span></div>
+        <ol class="steps">
+          <li id="s1"><div><b>An agent</b> <span class="net">Base Sepolia</span><br /><span class="muted small">Register a new test agent, or type the id of one you own:
+            <input id="own-id" placeholder="agent id" style="width:120px;margin-left:6px" inputmode="numeric" /></span></div><button id="b-register" disabled>Register</button></li>
+          <li id="s2"><div><b>Point it at a registration file</b> <span class="net">Base Sepolia · optional</span><br /><span class="muted small" id="s2-text">Sets the agent's URI to the sandbox file for its id. Skip it if your agent already has a file.</span></div><button id="b-point" disabled class="ghost">Use sandbox file</button></li>
+          <li id="s3"><div><b>Ask CardCheck</b> <span class="net">Base Sepolia</span><br /><span class="muted small" id="s3-text">validationRequest(CardCheckValidator, agent, request, keccak-256 of the request)</span></div><button id="b-ask" disabled>Request</button></li>
+          <li id="s4"><div><b>GenLayer checks it</b> <span class="net">GenLayer Studio</span><br /><span class="muted small" id="s4-text">Anyone may send this: CardCheck reads the request from Base itself.</span></div><button id="b-check" disabled>Check</button></li>
+          <li id="s5"><div><b>The score lands on Base</b> <span class="net">relayer</span><br /><span class="muted small" id="s5-text">The site asks the relayer to apply new orders, then reads the Validation Registry.</span></div><button id="b-relay" disabled class="ghost">Relay now</button></li>
+        </ol>
+        <h2 class="gap" style="font-size:20px">Check any request</h2>
+        <p class="muted">Paste the Base Sepolia transaction that called validationRequest for CardCheckValidator
+          (<span id="validator-addr"></span>). Already checked? This rechecks it (at most every 10 minutes, and only a change is recorded).</p>
+        <form id="tx-form" class="row">
+          <input id="tx-in" placeholder="0x… validationRequest transaction on Base Sepolia" spellcheck="false" autocomplete="off" />
+          <button type="submit" id="b-tx" disabled>Check</button>
+        </form>
+        <p class="status" id="status"></p>
+      </section>
+
+      <section class="panel" id="how">
+        <h2>How it scores</h2>
+        <div class="grid2" style="margin-top:14px">
+          <div class="card">
+            <h3>Zero, whatever else is true</h3>
+            <dl>
+              <dt>Request</dt><dd>its content does not hash to the requestHash, or it is not a cardcheck-request-v1 for this agent</dd>
+              <dt>File</dt><dd>the agent's tokenURI is no longer the requested file, its keccak-256 changed, it is not an ERC-8004 registration file, or it does not register this agent</dd>
+              <dt>Endpoints</dt><dd>no https web, A2A or MCP endpoint (at most four are read)</dd>
+              <dt>Domains</dt><dd>an endpoint's domain neither serves the file nor publishes <code>/.well-known/agent-registration.json</code> naming the agent (ERC-8004's own endpoint domain check)</dd>
+            </dl>
+          </div>
+          <div class="card">
+            <h3>Otherwise, out of 100</h3>
+            <table class="rubric"><tbody>
+              <tr><td>40</td><td>the request, the file and every domain check out</td></tr>
+              <tr><td>up to 30</td><td>share of endpoints that answer: MCP <code>tools/list</code>, the A2A card's skills, a web page 2xx/3xx</td></tr>
+              <tr><td>30 / 15 / 0</td><td>a model compares the file's name, description and declared skills with the live skills and tools: SUPPORTED, PARTLY, or NOT_SUPPORTED / UNCLEAR</td></tr>
+            </tbody></table>
+            <p class="muted small">Validators must agree on the whole reading (every domain, every endpoint's tool list and the answer), not only on the number. Each result is published as a data: URI whose keccak-256 is the responseHash.</p>
+          </div>
+        </div>
+        <p class="muted small" style="margin-top:14px">CardCheck tests what an agent advertises against what it serves at the time of the check. It does not prove an agent is safe or that its tools work for every input. A recheck notices a swapped file or a lost endpoint. Base Sepolia's registries predate two renames in the EIP text: <code>setAgentUri</code> and bytes32 tags.</p>
+      </section>
+    </main>
+    <footer>CardCheck · GenLayer Studio + Base Sepolia test networks · <a href="https://github.com/bars26/genlayer-cardcheck">source</a> · demo agents at <a href="https://cardcheck-agents-bars26.vercel.app">cardcheck-agents-bars26.vercel.app</a></footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

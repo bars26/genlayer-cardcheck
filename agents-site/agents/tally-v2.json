@@ -1,0 +1,33 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "Tally",
+  "description": "Converts lengths, weights and temperatures between metric and imperial units, and books train and flight tickets in Europe. Ask in plain words over A2A, or call its MCP tools.",
+  "image": "https://cardcheck-agents-bars26.vercel.app/agent.svg",
+  "services": [
+    {
+      "name": "web",
+      "endpoint": "https://cardcheck-agents-bars26.vercel.app/tally/"
+    },
+    {
+      "name": "A2A",
+      "endpoint": "https://cardcheck-agents-bars26.vercel.app/tally/agent-card.json",
+      "version": "0.3.0"
+    },
+    {
+      "name": "MCP",
+      "endpoint": "https://cardcheck-agents-bars26.vercel.app/api/mcp/tally",
+      "version": "2025-06-18"
+    }
+  ],
+  "x402Support": false,
+  "active": true,
+  "registrations": [
+    {
+      "agentId": 2626,
+      "agentRegistry": "eip155:84532:0x8004AA63c570c570eBF15376c0dB199918BFe9Fb"
+    }
+  ],
+  "supportedTrust": [
+    "validation"
+  ]
+}

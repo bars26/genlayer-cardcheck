@@ -1,0 +1,51 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "Tally",
+  "description": "Unit conversions in plain words",
+  "url": "https://cardcheck-agents-bars26.vercel.app/api/a2a/tally",
+  "version": "1.0.0",
+  "capabilities": {
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "text/plain"
+  ],
+  "skills": [
+    {
+      "id": "length",
+      "name": "convert_length",
+      "description": "Convert lengths: m, km, cm, mm, mi, ft, in, yd",
+      "tags": [
+        "units"
+      ],
+      "examples": [
+        "12 km to miles"
+      ]
+    },
+    {
+      "id": "weight",
+      "name": "convert_weight",
+      "description": "Convert weights: kg, g, lb, oz",
+      "tags": [
+        "units"
+      ],
+      "examples": [
+        "5 lb in kg"
+      ]
+    },
+    {
+      "id": "temperature",
+      "name": "convert_temperature",
+      "description": "Convert temperatures: Celsius, Fahrenheit, Kelvin",
+      "tags": [
+        "units"
+      ],
+      "examples": [
+        "100 F to C"
+      ]
+    }
+  ]
+}

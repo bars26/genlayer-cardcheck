@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.26;
+
+import {Test} from "forge-std/Test.sol";
+import {CardCheckValidator, IValidationRegistry} from "../src/CardCheckValidator.sol";
+
+interface IIdentity {
+    function register() external returns (uint256);
+}
+
+/// @dev Against ERC-8004's registries as deployed on Base Sepolia. Runs only with BASE_SEPOLIA_RPC set:
+///   BASE_SEPOLIA_RPC=https://sepolia.base.org forge test --match-contract Fork
+contract CardCheckValidatorForkTest is Test {
+    IIdentity constant IDENTITY = IIdentity(0x8004AA63c570c570eBF15376c0dB199918BFe9Fb);
+    IValidationRegistry constant VALIDATION = IValidationRegistry(0x8004C269D0A5647E51E121FeB226200ECE932d55);
+
+    function test_answersInTheLiveValidationRegistry() public {
+        string memory rpc = vm.envOr("BASE_SEPOLIA_RPC", string(""));
+        if (bytes(rpc).length == 0) return;
+        vm.createSelectFork(rpc);
+        address relayer = vm.addr(uint256(keccak256("cardcheck fork test relayer")));
+        address owner = vm.addr(uint256(keccak256("cardcheck fork test owner")));
+        CardCheckValidator v = new CardCheckValidator(VALIDATION, relayer, "");
+        vm.prank(owner);
+        uint256 agentId = IIdentity(address(IDENTITY)).register();
+        bytes32 req = keccak256("cardcheck fork test");
+        vm.prank(owner);
+        (bool ok,) = address(VALIDATION).call(
+            abi.encodeWithSignature("validationRequest(address,uint256,string,bytes32)", address(v), agentId, "data:,{}", req)
+        );
+        assertTrue(ok);
+        vm.prank(relayer);
+        assertTrue(v.applyOrder(0, req, 85, "data:,{}", bytes32(uint256(1)), "cardcheck-v1"));
+        _status(req, address(v), agentId);
+        (bool ok2, bytes memory out) = address(VALIDATION).staticcall(
+            abi.encodeWithSignature("getSummary(uint256,address[],bytes32)", agentId, _one(address(v)), bytes32("cardcheck-v1"))
+        );
+        assertTrue(ok2);
+        (uint64 count, uint8 avg) = abi.decode(out, (uint64, uint8));
+        assertEq(count, 1);
+        assertEq(avg, 85);
+        // A request for another validator is refused and the sequence moves on.
+        bytes32 other = keccak256("other");
+        vm.prank(owner);
+        (ok,) = address(VALIDATION).call(
+            abi.encodeWithSignature("validationRequest(address,uint256,string,bytes32)", address(0xBEEF), agentId, "x", other)
+        );
+        assertTrue(ok);
+        vm.prank(relayer);
+        assertFalse(v.applyOrder(1, other, 10, "x", bytes32(0), "cardcheck-v1"));
+        assertEq(v.refused(1), "the request names another validator");
+    }
+
+    function _status(bytes32 req, address v, uint256 agentId) internal view {
+        (address validator, uint256 id, uint8 response,, bytes32 tag,) = VALIDATION.getValidationStatus(req);
+        assertEq(validator, v);
+        assertEq(id, agentId);
+        assertEq(response, 85);
+        assertEq(tag, bytes32("cardcheck-v1"));
+    }
+
+    function _one(address a) internal pure returns (address[] memory r) {
+        r = new address[](1);
+        r[0] = a;
+    }
+}
