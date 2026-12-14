@@ -6,7 +6,8 @@ ERC-8004's Validation Registry.**
 
 Site: [cardcheck-bars26.vercel.app](https://cardcheck-bars26.vercel.app) ·
 Live run: [docs/REPRODUCTION.md](docs/REPRODUCTION.md) ·
-Demo agents: [cardcheck-agents-bars26.vercel.app](https://cardcheck-agents-bars26.vercel.app)
+Demo agents: [cardcheck-agents-bars26.vercel.app](https://cardcheck-agents-bars26.vercel.app) ·
+Video: [youtu.be/XBiMHSkpofc](https://youtu.be/XBiMHSkpofc)
 
 ERC-8004 gives every agent an identity (an ERC-721 in the Identity Registry) whose URI points at a registration file:
 a name, a description, and endpoints such as a website, an A2A agent card and an MCP server. Anyone can write anything
