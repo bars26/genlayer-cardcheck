@@ -88,6 +88,21 @@ All five orders were applied on Base by the relayer with the same sha256 on both
 Validation Registry: `getSummary(agentId, [CardCheckValidator], "cardcheck-v1")` gives Tally count 2, average 42 (0 for
 the abandoned file, 85 for the new one), the Concierge 0 and Polyglot 70.
 
+### MetaMask test
+
+Run on the site on 2026-12-14 from a MetaMask wallet (`0x4F80…06bf`), not a script:
+
+| Step | Network | Transaction |
+|---|---|---|
+| `register()`: agent **#2629** | Base Sepolia | [0xdf24c484…](https://sepolia.basescan.org/tx/0xdf24c48417859dbf61866993eadac411b6a1d2038b98cd44c72aa7cc511004b4) |
+| `setAgentUri(2629, …/api/sandbox/2629)` | Base Sepolia | [0x8fe5507d…](https://sepolia.basescan.org/tx/0x8fe5507d3403bc432cf446494b5d88e74b8698cd90d6c401c33c492def96e2de) |
+| `validationRequest(CardCheckValidator, 2629, …)`, request `0xc6dd3b89…` | Base Sepolia | [0x68eded88…](https://sepolia.basescan.org/tx/0x68eded88ddf3acbd3f2e84be9981a7b69795335b2aeef7608e4f1fd00e21589a) |
+| `check(0xc6dd3b89…, 71754420)`: **100**, "3 of 3 endpoints answer; the live skills and tools deliver what the file advertises" (order #5) | GenLayer Studio | [0x0e955832…](https://explorer-studio.genlayer.com/tx/0x0e955832a61bd3fb64c7ff9b69f9602e13fcc0c03e538370cfe5725677e49513) |
+| order #5 applied by the site's relayer: Validation Registry holds 100, tag `cardcheck-v1` | Base Sepolia | [0x7c91c347…](https://sepolia.basescan.org/tx/0x7c91c34722691335c2593bb1bb59394eae2c171016c194f94020edb499a18d65) |
+
+Order #5 has the same sha256 on both chains (`0xe20267c6…`), and `getSummary(2629, [CardCheckValidator],
+"cardcheck-v1")` returns count 1, average 100.
+
 ## Deployments
 
 | Network | Contract | Address |
