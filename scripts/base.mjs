@@ -31,11 +31,12 @@ export const validationAbi = parseAbi([
 ]);
 
 const KEYS = `${homedir()}/.config/genlayer-demos/cardcheck-keys.json`;
-export const keys = JSON.parse(readFileSync(KEYS, "utf8"));
+// Demo keys live outside the repository; the scheduled watcher has only its own key (WATCHER_KEY) and no file.
+export const keys = existsSync(KEYS) ? JSON.parse(readFileSync(KEYS, "utf8")) : {};
 
 export const pub = createPublicClient({ chain: baseSepolia, transport: http(BASE_RPC) });
 export const wallet = (who) =>
-  createWalletClient({ chain: baseSepolia, transport: http(BASE_RPC), account: privateKeyToAccount(keys[who].key) });
+  createWalletClient({ chain: baseSepolia, transport: http(BASE_RPC), account: privateKeyToAccount(who.startsWith?.("0x") ? who : keys[who].key) });
 
 const DEPLOYMENTS = new URL("../deployments.json", import.meta.url);
 export const deployments = () => (existsSync(DEPLOYMENTS) ? JSON.parse(readFileSync(DEPLOYMENTS, "utf8")) : {});

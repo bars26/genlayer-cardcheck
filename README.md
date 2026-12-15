@@ -41,9 +41,11 @@ answers:
    Web: any 2xx or 3xx. At most four endpoints.
 5. **Then the comparison.** If an A2A card or MCP server answered, a model compares the file's name, description and
    declared skills with the live skills and tools: `SUPPORTED`, `PARTLY`, `NOT_SUPPORTED` or `UNCLEAR`.
-6. **Back to Base.** CardCheck records the result and an order. The relayer applies it on CardCheckValidator, which
-   calls `validationResponse(requestHash, score, responseURI, responseHash, "cardcheck-v1")`. The response is the whole
-   reading as a `data:` URI; `responseHash` is its keccak-256.
+6. **Back to Base.** CardCheck records the result and an order. Two of three attestors read the order on GenLayer, sign
+   its sha256 and queue it on CardCheckValidator; after 30 minutes without a veto anyone settles it, and
+   CardCheckValidator calls `validationResponse(requestHash, score, responseURI, responseHash, "cardcheck-v1")`. The
+   response is the whole reading as a `data:` URI; `responseHash` is its keccak-256. See
+   [From GenLayer to Base](#from-genlayer-to-base).
 
 `recheck(requestHash)` reads the agent again, at most every 10 minutes, and records a new order only when the result
 changed: an agent that swaps its file or loses an endpoint loses its score in the registry.
@@ -67,9 +69,36 @@ answer. A validator that sees one more tool than the leader disagrees.
   agent is safe, honest with its users, or that its tools give right answers for every input.
 - It reads https and `ipfs://` files (through one public gateway) and https endpoints; ENS, DID, email and wallet
   entries in the file are kept out of the score.
-- The relayer is a watcher, not a judge: it can delay an order, but it cannot change, skip, reorder or repeat one.
-  Both chains store sha256 of the same text for every order
-  (`seq|requestHash|response|keccak(responseURI)|responseHash|tag`), and the site compares them.
+- It does not prove GenLayer's state to Base: attestors carry the result (next section).
+
+## From GenLayer to Base
+
+Each result is an order with a sequence number. Its canonical text is
+`seq|requestHash|response|keccak(responseURI)|responseHash|tag`, and CardCheck stores its sha256. Base cannot read
+GenLayer before mainnet, so no single key is trusted to say what an order was (the first version had one relayer key;
+the review showed that key alone could record a score GenLayer never gave):
+
+- **Two of three attestors sign.** `CardCheckValidator.queue` takes an order only with signatures from 2 of its 3
+  attestors over its sha256 (EIP-191, bound to the chain and the validator's address). Each attestor reads the order
+  from CardCheck on GenLayer and recomputes the hash before signing ([`scripts/attest.mjs`](scripts/attest.mjs)). One
+  key alone is refused (`NotEnoughSignatures`), and so are a key used twice and a key that is not an attestor.
+- **Then a delay with a veto.** A queued order waits 30 minutes; during that time any single attestor can `veto` it.
+  Attestor 3 is a watcher ([`scripts/watch.mjs`](scripts/watch.mjs), and a
+  [scheduled workflow](.github/workflows/watch.yml) every 10 minutes) that vetoes any queued order CardCheck did not
+  record. After the delay anyone settles the order by sending its fields again; they must hash to the queued hash.
+- **Order.** New numbers are taken as `seq == nextSeq`; a vetoed number can be queued again with the order CardCheck
+  recorded. For one request, an order older than the last applied one is refused, so a late settle cannot overwrite
+  a newer score.
+- **The site trusts nothing it has not compared.** It shows a score as landed only when Base holds the same sha256 as
+  GenLayer for that order, the order is applied, and the Validation Registry holds the same score, `responseHash`,
+  validator and tag. A queued order shows its veto window; a vetoed or different one is shown as such.
+
+What is left to trust: that not all three attestors sign a forged score or let it through for 30 minutes. A vetoing
+attestor can delay a score, never write one. In this demo one person holds all three keys; the contract enforces the
+threshold whoever holds them, and independent operators would each run one. GenLayer's own bridge
+([studio bridge boilerplate](https://github.com/genlayer-foundation/genlayer-studio-bridge-boilerplate)) carries
+messages to EVM chains through a relayer role in the same way until mainnet; this validator asks more of it than a
+single key.
 
 ## Live run
 
@@ -85,13 +114,25 @@ Three demo agents registered in ERC-8004's Identity Registry on Base Sepolia, wi
 | Tally, recheck | Tally pointed its identity at another file after the check: the first request's file is no longer its own | **0** |
 | Tally, new request | The new file adds "books train and flight tickets"; the tools still only convert units (`PARTLY`) | **85** |
 
-All five orders were applied on Base by the relayer with the same sha256 on both chains, and read back from the
-Validation Registry: `getSummary(agentId, [CardCheckValidator], "cardcheck-v1")` gives Tally count 2, average 42 (0 for
-the abandoned file, 85 for the new one), the Concierge 0 and Polyglot 70.
+All five orders reached Base with the same sha256 on both chains, each signed by attestors 1 and 2, queued for 30
+minutes and then settled, and were read back from the Validation Registry: `getSummary(agentId, [CardCheckValidator],
+"cardcheck-v1")` gives Tally count 2, average 42 (0 for the abandoned file, 85 for the new one), the Concierge 0 and
+Polyglot 70. Run on 15 December 2026 (v1.1); the v1 run (single relayer) is kept in
+[docs/REPRODUCTION-v1.md](docs/REPRODUCTION-v1.md).
+
+On the way, the attack from the v1 review was tried against the live contracts: a different in-range score for Tally
+(95) with Tally's original evidence hash, as the next order number.
+
+| Step | Result | Transaction |
+|---|---|---|
+| One key alone queues the forged score | Reverted: `NotEnoughSignatures(1, 2)`; the order number did not move | [Base](https://sepolia.basescan.org/tx/0xd88b83cfdece98ed602aed2ceddc2cd0bee962613706b3f115a33ba4bb75d539) |
+| Attestors 1 and 2, compromised, queue it | Queued as order #3, not in the registry during the delay | [Base](https://sepolia.basescan.org/tx/0xfd78f2f297ad19205977604b40887c12d39b4c258cea299b072a07d7b57e7897) |
+| The watcher (attestor 3) compares with CardCheck: "CardCheck has no order 3" | Vetoed; the registry never saw 95 | [Base](https://sepolia.basescan.org/tx/0xf15da04f505fbf2322fc76590af68b5cbdffeac256f5eb1d20a406d93550878d) |
+| CardCheck's real order #3 (the recheck, 0) is queued in the vetoed number and settled | Applied | [Base](https://sepolia.basescan.org/tx/0x07e05e9be15c0655031c86d0baddd68475fa19da1a6a8da2e660d69a928a802b) · [Base](https://sepolia.basescan.org/tx/0xb95e199d4b3cd9b186a4b7a0bd1940b3e8243fad1930af3bac684b0048ab0312) |
 
 ### MetaMask test
 
-Run on the site on 2026-12-14 from a MetaMask wallet (`0x4F80…06bf`), not a script:
+Run on the v1 contracts (single relayer) on 2026-12-14 from a MetaMask wallet (`0x4F80…06bf`), not a script:
 
 | Step | Network | Transaction |
 |---|---|---|
@@ -108,11 +149,13 @@ Order #5 has the same sha256 on both chains (`0xe20267c6…`), and `getSummary(2
 
 | Network | Contract | Address |
 |---|---|---|
-| GenLayer Studio | CardCheck | [`0x9008e4A8f74CEF1A5678751471952c01378D607B`](https://explorer-studio.genlayer.com/address/0x9008e4A8f74CEF1A5678751471952c01378D607B) |
-| Base Sepolia | CardCheckValidator | [`0x7b43bdf73ccfd37c78f47bf17355a4e67d6ebccc`](https://sepolia.basescan.org/address/0x7b43bdf73ccfd37c78f47bf17355a4e67d6ebccc) |
+| GenLayer Studio | CardCheck | [`0x9a42059F4e259E05c603cF25bF216EbC69dB8df2`](https://explorer-studio.genlayer.com/address/0x9a42059F4e259E05c603cF25bF216EbC69dB8df2) |
+| Base Sepolia | CardCheckValidator | [`0x544da507be6114d788ecab492ca6c4e3d13a5973`](https://sepolia.basescan.org/address/0x544da507be6114d788ecab492ca6c4e3d13a5973) |
 
-`node scripts/verify-code.mjs 0x9008e4A8f74CEF1A5678751471952c01378D607B` compares the code on Studio with
-`contracts/card_check.py`.
+CardCheckValidator: attestors `0x99c95a9302d7B2574138c20e18056f16724306b0`, `0x2ec65bFFcc3157dF1FF3176cb72e30C389e8BEA2`, `0x787c9AC6809462aE8cDf9A06ba250100Ab2B42Eb`, 2 must sign, 30-minute delay with
+a veto by any one. `node scripts/verify-code.mjs 0x9a42059F4e259E05c603cF25bF216EbC69dB8df2` compares the code on Studio with
+`contracts/card_check.py`. The v1 contracts (single relayer: CardCheck `0x9008…607B`, validator `0x7b43…bccc`) are
+superseded.
 
 **The deployed ERC-8004 contracts differ from the EIP's current text in two names**, and CardCheck follows what is
 deployed (implementations `0x5e9d…6835` and `0x657f…5040` behind the `0x8004…` proxies): the Identity Registry has
@@ -124,8 +167,9 @@ keeps the tag as text in its order hash and passes it to the registry as `bytes3
 
 On the [site](https://cardcheck-bars26.vercel.app#act), with MetaMask: register a test agent on Base Sepolia (or use one
 you own), point it at a sandbox registration file (`/api/sandbox/<agentId>` on the demo agents' site, which names
-Tally's endpoints), ask CardCheck, then send `check` on GenLayer Studio. The site asks the relayer to apply the order and
-reads the score back from the Validation Registry. "Check any request" takes the hash of any `validationRequest`
+Tally's endpoints), ask CardCheck, then send `check` on GenLayer Studio. The site asks attestors 1 and 2 to queue the
+order on Base and shows its 30-minute veto window; then "Settle" lands it and the site reads the score back from the
+Validation Registry. "Check any request" takes the hash of any `validationRequest`
 transaction that names CardCheckValidator.
 
 ## Run it yourself
@@ -141,7 +185,8 @@ npx tsx --test agents-site/test/handlers.test.ts
 The live run: `npm ci`, demo keys in `~/.config/genlayer-demos/cardcheck-keys.json`, then
 `node scripts/deploy-base.mjs`, `node scripts/deploy.mjs contracts/card_check.py <CardCheckValidator>`,
 `node scripts/register-agents.mjs tally concierge polyglot`, `node scripts/agent-files.mjs`, deploy `agents-site/`, and
-`node scripts/demo.mjs` (resumable). `node scripts/relay.mjs` relays by hand.
+`node scripts/demo.mjs` (resumable). `node scripts/relay.mjs` queues and settles by hand; `node scripts/watch.mjs --dry`
+runs the watcher's check without a key.
 
 ## Layout
 
@@ -151,8 +196,8 @@ tests/direct/                   direct-mode tests (mocked Base RPC, files, domai
 evm/src/CardCheckValidator.sol  Base contract, the validatorAddress
 evm/test/                       Foundry tests, incl. a fork test against the live registries
 agents-site/                    the demo agents: files, A2A cards, MCP and A2A endpoints, sandbox files
-site/                           the site and its /api/relay
-scripts/                        deploy, register, demo, relay, reproduction, verify-code
+site/                           the site and its /api/relay (SUBMITTER_KEY, ATTESTOR1_KEY, ATTESTOR2_KEY)
+scripts/                        deploy, register, demo, attest, relay, watch, reproduction, verify-code
 docs/                           demo-run.json and REPRODUCTION.md
 ```
 

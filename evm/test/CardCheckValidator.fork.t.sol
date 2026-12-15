@@ -18,9 +18,10 @@ contract CardCheckValidatorForkTest is Test {
         string memory rpc = vm.envOr("BASE_SEPOLIA_RPC", string(""));
         if (bytes(rpc).length == 0) return;
         vm.createSelectFork(rpc);
-        address relayer = vm.addr(uint256(keccak256("cardcheck fork test relayer")));
         address owner = vm.addr(uint256(keccak256("cardcheck fork test owner")));
-        CardCheckValidator v = new CardCheckValidator(VALIDATION, relayer, "");
+        address[] memory att = new address[](3);
+        for (uint256 i = 0; i < 3; i++) att[i] = vm.addr(_pk(i));
+        CardCheckValidator v = new CardCheckValidator(VALIDATION, att, 2, 3600, "");
         vm.prank(owner);
         uint256 agentId = IIdentity(address(IDENTITY)).register();
         bytes32 req = keccak256("cardcheck fork test");
@@ -29,8 +30,9 @@ contract CardCheckValidatorForkTest is Test {
             abi.encodeWithSignature("validationRequest(address,uint256,string,bytes32)", address(v), agentId, "data:,{}", req)
         );
         assertTrue(ok);
-        vm.prank(relayer);
-        assertTrue(v.applyOrder(0, req, 85, "data:,{}", bytes32(uint256(1)), "cardcheck-v1"));
+        _queue(v, 0, req, 85, "data:,{}");
+        vm.warp(block.timestamp + 3600);
+        assertTrue(v.settle(0, req, 85, "data:,{}", bytes32(uint256(1)), "cardcheck-v1"));
         _status(req, address(v), agentId);
         (bool ok2, bytes memory out) = address(VALIDATION).staticcall(
             abi.encodeWithSignature("getSummary(uint256,address[],bytes32)", agentId, _one(address(v)), bytes32("cardcheck-v1"))
@@ -46,8 +48,9 @@ contract CardCheckValidatorForkTest is Test {
             abi.encodeWithSignature("validationRequest(address,uint256,string,bytes32)", address(0xBEEF), agentId, "x", other)
         );
         assertTrue(ok);
-        vm.prank(relayer);
-        assertFalse(v.applyOrder(1, other, 10, "x", bytes32(0), "cardcheck-v1"));
+        _queue(v, 1, other, 10, "x");
+        vm.warp(block.timestamp + 3600);
+        assertFalse(v.settle(1, other, 10, "x", bytes32(uint256(1)), "cardcheck-v1"));
         assertEq(v.refused(1), "the request names another validator");
     }
 
@@ -57,6 +60,21 @@ contract CardCheckValidatorForkTest is Test {
         assertEq(id, agentId);
         assertEq(response, 85);
         assertEq(tag, bytes32("cardcheck-v1"));
+    }
+
+    function _pk(uint256 i) internal pure returns (uint256) {
+        return uint256(keccak256(abi.encode("cardcheck fork test attestor", i)));
+    }
+
+    function _queue(CardCheckValidator v, uint64 seq, bytes32 req, uint8 response, string memory uri) internal {
+        bytes32 h = sha256(bytes(v.canonical(seq, req, response, keccak256(bytes(uri)), bytes32(uint256(1)), "cardcheck-v1")));
+        bytes32 d = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", v.attestation(h)));
+        bytes[] memory s = new bytes[](2);
+        for (uint256 i = 0; i < 2; i++) {
+            (uint8 vv, bytes32 r, bytes32 ss) = vm.sign(_pk(i), d);
+            s[i] = abi.encodePacked(r, ss, vv);
+        }
+        v.queue(seq, req, response, uri, bytes32(uint256(1)), "cardcheck-v1", s);
     }
 
     function _one(address a) internal pure returns (address[] memory r) {

@@ -1,7 +1,7 @@
 // Deployed contracts and network constants. Kept in sync with ../deployments.json.
 
-export const CARD_CHECK = "0x9008e4A8f74CEF1A5678751471952c01378D607B" as const; // GenLayer Studio
-export const VALIDATOR = "0x7b43bdf73ccfd37c78f47bf17355a4e67d6ebccc" as const; // CardCheckValidator, Base Sepolia
+export const CARD_CHECK = "0x9a42059F4e259E05c603cF25bF216EbC69dB8df2" as const; // GenLayer Studio
+export const VALIDATOR = "0x544da507be6114d788ecab492ca6c4e3d13a5973" as const; // CardCheckValidator, Base Sepolia
 export const IDENTITY = "0x8004AA63c570c570eBF15376c0dB199918BFe9Fb" as const; // ERC-8004 Identity Registry
 export const VALIDATION = "0x8004C269D0A5647E51E121FeB226200ECE932d55" as const; // ERC-8004 Validation Registry
 export const AGENT_REGISTRY = `eip155:84532:${IDENTITY}`;

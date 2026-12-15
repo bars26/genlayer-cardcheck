@@ -27,8 +27,10 @@ CardCheck is such a validator, run by GenLayer's validators instead of one serve
    request, or a file that no longer is the agent's own scores 0. Otherwise 40 for identity, up to 30 for live endpoints
    and up to 30 for what the live endpoints deliver. The evidence goes with the score as a data: URI, and its keccak-256
    as responseHash, so the whole reading is on Base.
-4. Every result is an order (seq). A relayer copies orders to CardCheckValidator on Base, in order and each once, which
-   calls validationResponse. Both chains store sha256 of the same text for every order, so anyone can compare them.
+4. Every result is an order (seq), stored with sha256 of its canonical text. On Base, CardCheckValidator queues an order
+   only with signatures from 2 of its 3 attestors, each of which reads the order here and recomputes that hash; any one
+   attestor can veto a queued order during the delay, and after it anyone settles the order, which calls
+   validationResponse. Both chains store sha256 of the same text for every order, so anyone can compare them.
 
 recheck(requestHash) reads the same request again, at most every 10 minutes, and records a new order when the result
 changed: an agent that swaps its registration file or loses an endpoint loses its score.
@@ -678,7 +680,7 @@ class CardCheck(gl.Contract):
 
     @gl.public.view
     def list_orders(self, start: int, limit: int) -> str:
-        """Orders from `start` on, oldest first, at most 25 at a time (the relayer's feed)."""
+        """Orders from `start` on, oldest first, at most 25 at a time (what the attestors read and sign)."""
         total = int(self.order_count)
         return json.dumps({"total": total, "orders": [json.loads(self.orders[str(i)]) for i in _window(start, limit, total)]})
 

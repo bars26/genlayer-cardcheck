@@ -1,54 +1,99 @@
-// The relayer: copies CardCheck's orders from GenLayer Studio to CardCheckValidator on Base Sepolia, in order, each
-// once (CardCheckValidator then answers in ERC-8004's Validation Registry), and checks that both chains hash the same
-// text for every order.
+// Carries CardCheck's orders from GenLayer Studio to CardCheckValidator on Base Sepolia:
+//   1. queue: each new order, with signatures from two attestors that each read it from GenLayer (scripts/attest.mjs);
+//      a vetoed number is queued again with the order CardCheck recorded;
+//   2. settle: each queued order whose delay is over, with the fields CardCheck recorded.
+// The submitting key only pays gas: CardCheckValidator checks the signatures and the hashes.
 //
 //   node scripts/relay.mjs
-//
-// Anyone can run it; only the relayer key can apply orders, and CardCheckValidator refuses any order out of sequence.
 
-import { createClient } from "genlayer-js";
-import { studionet } from "genlayer-js/chains";
-import { artifact, deployments, pub, send } from "./base.mjs";
+import { artifact, deployments, keys, pub, send } from "./base.mjs";
+import { attest, genlayerOrder, studio, verifiedHash } from "./attest.mjs";
 
-/** Studio answers "busy" now and then: retry reads a few times. */
-export async function studioRead(gl, req) {
-  for (let i = 1; ; i++) {
-    try {
-      return await gl.readContract(req);
-    } catch (err) {
-      if (i >= 8 || !/busy|rate limit|fetch failed|50[234]|not valid JSON/i.test(String(err?.details || err?.message))) throw err;
-      await new Promise((r) => setTimeout(r, 4000 * i));
-    }
-  }
+const STATE = ["none", "queued", "applied", "refused", "vetoed"];
+const SIGNERS = ["attestor1", "attestor2"];
+
+export async function baseOrder(d, abi, seq) {
+  const [hash, state, readyAt, refused, vetoReason] = await Promise.all(
+    ["orderHash", "state", "readyAt", "refused", "vetoReason"].map((fn) =>
+      pub.readContract({ address: d.validator, abi, functionName: fn, args: [BigInt(seq)] })),
+  );
+  return { seq, hash, state: STATE[Number(state)], readyAt: Number(readyAt), refused, vetoReason };
 }
 
-export async function relayAll({ quiet = false } = {}) {
+async function queueOne(d, abi, gl, seq, quiet) {
+  const signed = [];
+  for (const who of SIGNERS) signed.push(await attest({ key: keys[who].key, gl, cardCheck: d.card_check, validator: d.validator, seq }));
+  const o = signed[0].order;
+  const r = await send("relayer", {
+    address: d.validator, abi, functionName: "queue",
+    args: [BigInt(seq), o.request_hash, o.response, o.response_uri, o.response_hash, o.tag, signed.map((s) => s.signature)],
+  });
+  const b = await baseOrder(d, abi, seq);
+  if (!quiet) console.log(`queued order ${seq} ${o.kind} agent ${o.agent_id} -> ${o.response}, ready ${new Date(b.readyAt * 1000).toISOString()} (${r.transactionHash})`);
+  return { seq, kind: o.kind, agent_id: o.agent_id, response: o.response, queue_tx: r.transactionHash, ready_at: b.readyAt,
+           genlayer_hash: o.hash, base_hash: b.hash, same: b.hash.toLowerCase() === o.hash.toLowerCase() };
+}
+
+/** Queues every order CardCheck has that Base has not, and every vetoed number again. */
+export async function queueAll({ quiet = false } = {}) {
   const d = deployments();
   const { abi } = artifact("CardCheckValidator");
-  const gl = createClient({ chain: studionet, endpoint: "https://studio.genlayer.com/api" });
+  const gl = studio();
   const done = [];
-  for (;;) {
-    const next = Number(await pub.readContract({ address: d.validator, abi, functionName: "nextSeq" }));
-    const feed = JSON.parse(await studioRead(gl, { address: d.card_check, functionName: "list_orders", args: [next, 25] }));
-    if (!feed.orders.length) break;
-    for (const o of feed.orders) {
-      const r = await send("relayer", {
-        address: d.validator, abi, functionName: "applyOrder",
-        args: [BigInt(o.seq), o.request_hash, o.response, o.response_uri, o.response_hash, o.tag],
-      });
-      const onBase = await pub.readContract({ address: d.validator, abi, functionName: "orderHash", args: [BigInt(o.seq)] });
-      const refused = await pub.readContract({ address: d.validator, abi, functionName: "refused", args: [BigInt(o.seq)] });
-      const row = { seq: o.seq, kind: o.kind, agent_id: o.agent_id, response: o.response, base_tx: r.transactionHash,
-                    genlayer_hash: o.hash, base_hash: onBase, same: onBase.toLowerCase() === o.hash.toLowerCase(), refused };
-      if (!quiet) console.log(`order ${o.seq} ${o.kind} agent ${o.agent_id} -> ${o.response} on Base ${r.transactionHash} hashes ${row.same ? "match" : "DIFFER"}${refused ? ` refused: ${refused}` : ""}`);
-      if (!row.same) throw new Error(`order ${o.seq}: the two chains hash different text`);
-      done.push(row);
+  const next = Number(await pub.readContract({ address: d.validator, abi, functionName: "nextSeq" }));
+  for (let seq = 0; seq < next; seq++) {
+    if ((await baseOrder(d, abi, seq)).state === "vetoed" && (await genlayerOrder(gl, d.card_check, seq))) done.push(await queueOne(d, abi, gl, seq, quiet));
+  }
+  for (let seq = next; await genlayerOrder(gl, d.card_check, seq); seq++) done.push(await queueOne(d, abi, gl, seq, quiet));
+  return done;
+}
+
+/** Settles every queued order whose delay is over, with the fields CardCheck recorded. */
+export async function settleReady({ quiet = false } = {}) {
+  const d = deployments();
+  const { abi } = artifact("CardCheckValidator");
+  const gl = studio();
+  const done = [];
+  const next = Number(await pub.readContract({ address: d.validator, abi, functionName: "nextSeq" }));
+  const now = Number((await pub.getBlock()).timestamp);
+  for (let seq = 0; seq < next; seq++) {
+    const b = await baseOrder(d, abi, seq);
+    if (b.state !== "queued" || b.readyAt > now) continue;
+    const o = await genlayerOrder(gl, d.card_check, seq);
+    if (!o || verifiedHash(o) !== b.hash.toLowerCase()) {
+      if (!quiet) console.log(`order ${seq} on Base is not the order CardCheck recorded: not settling it`);
+      continue;
     }
+    const r = await send("relayer", { address: d.validator, abi, functionName: "settle",
+      args: [BigInt(seq), o.request_hash, o.response, o.response_uri, o.response_hash, o.tag] });
+    const after = await baseOrder(d, abi, seq);
+    if (!quiet) console.log(`settled order ${seq} ${o.kind} agent ${o.agent_id} -> ${after.state}${after.refused ? `: ${after.refused}` : ""} (${r.transactionHash})`);
+    done.push({ seq, kind: o.kind, agent_id: o.agent_id, response: o.response, settle_tx: r.transactionHash, state: after.state, refused: after.refused });
   }
   return done;
 }
 
+/** Waits until every queued order is ready, then settles them all. */
+export async function settleAll({ quiet = false } = {}) {
+  const d = deployments();
+  const { abi } = artifact("CardCheckValidator");
+  const next = Number(await pub.readContract({ address: d.validator, abi, functionName: "nextSeq" }));
+  let latest = 0;
+  for (let seq = 0; seq < next; seq++) {
+    const b = await baseOrder(d, abi, seq);
+    if (b.state === "queued") latest = Math.max(latest, b.readyAt);
+  }
+  for (;;) {
+    const now = Number((await pub.getBlock()).timestamp);
+    if (now >= latest) break;
+    if (!quiet) console.log(`  waiting ${latest - now} s for the delay to end`);
+    await new Promise((r) => setTimeout(r, Math.min(60, latest - now + 5) * 1000));
+  }
+  return settleReady({ quiet });
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const rows = await relayAll();
-  console.log(rows.length ? `${rows.length} order(s) relayed` : "nothing to relay");
+  const q = await queueAll();
+  const s = await settleReady();
+  console.log(`${q.length} queued, ${s.length} settled`);
 }

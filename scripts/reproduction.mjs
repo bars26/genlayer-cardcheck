@@ -17,10 +17,13 @@ const note = (n) => (n == null ? "" : typeof n === "string" ? n : "`" + cut(JSON
 const out = ["# Live run", ""];
 out.push(
   "Run by `scripts/demo.mjs` with throwaway accounts on two test networks: GenLayer Studio and Base Sepolia.",
-  "**owner** owns the three demo agents and asks for validation; **scout** calls CardCheck; **relayer** applies orders on Base.",
+  "**owner** owns the three demo agents and asks for validation; **scout** calls CardCheck; **attestor1** and **attestor2** read each",
+  "order on GenLayer and sign its sha256; **attestor3** is the watcher that vetoes forged orders; **relayer** only sends",
+  "signed orders and settles them (gas, no say). In this demo one person holds all three attestor keys; the contract",
+  "enforces the threshold whoever holds them.",
   "",
   `- CardCheck (GenLayer Studio): ${gad(d.card_check)}. Check its code: \`node scripts/verify-code.mjs ${d.card_check}\`.`,
-  `- CardCheckValidator (Base Sepolia): ${bad(d.validator)}, relayer \`${d.relayer}\`.`,
+  `- CardCheckValidator (Base Sepolia): ${bad(d.validator)}: ${d.threshold} of ${d.attestors.length} attestors (${d.attestors.map((a) => `\`${a}\``).join(", ")}) must sign; an order waits ${d.delay_seconds / 60} minutes, when any one attestor can veto it.`,
   `- ERC-8004 Identity Registry: ${bad(d.identity_registry)}; Validation Registry: ${bad(d.validation_registry)}.`,
   `- Demo agents: ${Object.entries(d.agents).map(([k, a]) => `${k} #${a.id}`).join(", ")}, files on [${run.site.replace("https://", "")}](${run.site}).`,
   "",
@@ -39,8 +42,17 @@ for (const s of run.steps) {
     out.push("");
   }
   if (s.base?.length) {
-    out.push("Base Sepolia:", "", "| Call | Both chains | Transaction |", "|---|---|---|");
-    for (const t of s.base) out.push(`| ${cell(cut(t.call, 140))}${t.block ? ` (block ${t.block})` : ""} | ${t.genlayer_hash ? (t.same ? `same sha256 \`${t.base_hash.slice(0, 12)}…\`` : "**different**") + (t.refused ? `, refused: ${cell(t.refused)}` : "") : ""} | ${btx(t.tx)} |`);
+    out.push("Base Sepolia:", "", "| Call | Result | Transaction |", "|---|---|---|");
+    for (const t of s.base) {
+      const r = [];
+      if (t.status === "reverted") r.push(`**reverted**: ${t.refused}`);
+      if (t.genlayer_hash) r.push(t.same ? `same sha256 as GenLayer \`${t.base_hash.slice(0, 12)}…\`` : "**different from GenLayer**");
+      if (t.forged_hash && t.status !== "reverted") r.push(`forged sha256 \`${t.forged_hash.slice(0, 12)}…\` (GenLayer has no such order)`);
+      if (t.state) r.push(t.state);
+      if (t.ready_at) r.push(`ready ${t.ready_at.slice(11, 16)} UTC`);
+      if (t.refused && t.status !== "reverted") r.push(`refused: ${t.refused}`);
+      out.push(`| ${cell(cut(t.call, 140))}${t.block ? ` (block ${t.block})` : ""} | ${cell(r.join("; "))} | ${btx(t.tx)} |`);
+    }
     out.push("");
   }
 }

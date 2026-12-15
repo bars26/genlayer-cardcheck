@@ -1,7 +1,10 @@
 // Live demo across both chains. Base Sepolia: the demo agents point ERC-8004's Identity Registry at their registration
 // files and ask CardCheckValidator to validate them in ERC-8004's Validation Registry. GenLayer Studio: CardCheck reads
-// each request, the file, the domains and the endpoints, and scores the agent. Base Sepolia again: the relayer copies
-// the scores into the Validation Registry. Resumable: finished steps are kept in docs/demo-run.json.
+// each request, the file, the domains and the endpoints, and scores the agent. Base Sepolia again: two attestors sign
+// each order after reading it from GenLayer, it waits out the delay, and is settled into the Validation Registry. On
+// the way, the forgery the v1 review found (another in-range score with the original evidence hash) is tried twice: by
+// one key alone (refused) and by two compromised attestors (vetoed by the third). Resumable: finished steps are kept in
+// docs/demo-run.json.
 //
 //   node scripts/demo.mjs
 //
@@ -10,9 +13,15 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { createAccount } from "genlayer-js";
 import { keccak256 } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import { client, log, read, setContract, sleep, write } from "./studio.mjs";
 import { deployments, identityAbi, IDENTITY, keys, makeRequest, pub, send, tagText, tagWord, VALIDATION, validationAbi } from "./base.mjs";
-import { relayAll } from "./relay.mjs";
+import { artifact } from "./base.mjs";
+import { attestationOf, canonicalOf, genlayerOrder, sha256hex, studio } from "./attest.mjs";
+import { baseOrder, queueAll, settleAll } from "./relay.mjs";
+import { watchOnce } from "./watch.mjs";
+
+const { abi: validatorAbi } = artifact("CardCheckValidator");
 
 const d = deployments();
 const SITE = "https://cardcheck-agents-bars26.vercel.app";
@@ -79,9 +88,7 @@ async function recheck(label) {
   return `${after.response}/100: ${after.why}`;
 }
 
-async function relay() {
-  const rows = await relayAll();
-  for (const r of rows) base.push({ call: `applyOrder(${r.seq}) ${r.kind} agent ${r.agent_id} -> ${r.response}`, tx: r.base_tx, genlayer_hash: r.genlayer_hash, base_hash: r.base_hash, same: r.same, refused: r.refused || undefined });
+async function registry() {
   const status = {};
   for (const [label, q] of Object.entries(run.requests)) {
     const s = await pub.readContract({ address: VALIDATION, abi: validationAbi, functionName: "getValidationStatus", args: [q.request_hash] });
@@ -93,7 +100,63 @@ async function relay() {
     summary[agent] = { count: Number(count), average: avg };
   }
   run.registry = { status, summary, read_at: new Date().toISOString() };
-  return { relayed: rows.length, status, summary };
+  return { status, summary };
+}
+
+async function queue() {
+  const rows = await queueAll();
+  for (const r of rows) base.push({ call: `queue(${r.seq}) ${r.kind} agent ${r.agent_id} -> ${r.response}, signed by attestors 1 + 2`, tx: r.queue_tx, ready_at: new Date(r.ready_at * 1000).toISOString(), genlayer_hash: r.genlayer_hash, base_hash: r.base_hash, same: r.same });
+  return rows.map((r) => `order ${r.seq} queued (${r.response}), same hash: ${r.same}`).join("; ");
+}
+
+async function settle() {
+  const rows = await settleAll();
+  for (const r of rows) base.push({ call: `settle(${r.seq}) ${r.kind} agent ${r.agent_id} -> ${r.response}`, tx: r.settle_tx, state: r.state, refused: r.refused || undefined });
+  return { settled: rows.map((r) => `${r.seq}: ${r.state}`), ...(await registry()) };
+}
+
+/** The forged order: Tally's first request, another in-range score, the original response URI and evidence hash. */
+async function forged() {
+  const gl = studio();
+  const genuine = await genlayerOrder(gl, d.card_check, 0);
+  const seq = Number(await pub.readContract({ address: d.validator, abi: validatorAbi, functionName: "nextSeq" }));
+  const o = { ...genuine, seq, response: genuine.response === 95 ? 90 : 95 };
+  const hash = sha256hex(canonicalOf(o));
+  const sign = (who) => privateKeyToAccount(keys[who].key).signMessage({ message: { raw: attestationOf(d.validator, hash) } });
+  return { o, hash, sign };
+}
+
+async function forgeOneKey() {
+  const { o, hash, sign } = await forged();
+  // Sent with a fixed gas limit, so the refusal is on chain rather than only in a simulation.
+  const r = await send("relayer", { address: d.validator, abi: validatorAbi, functionName: "queue", gas: 400_000n,
+    args: [BigInt(o.seq), o.request_hash, o.response, o.response_uri, o.response_hash, o.tag, [await sign("attestor1")]] }, { allowRevert: true });
+  let why = "";
+  try {
+    await pub.simulateContract({ account: keys.relayer.address, address: d.validator, abi: validatorAbi, functionName: "queue",
+      args: [BigInt(o.seq), o.request_hash, o.response, o.response_uri, o.response_hash, o.tag, [await sign("attestor1")]] });
+  } catch (err) { why = err?.cause?.data?.errorName ? `${err.cause.data.errorName}(${(err.cause.data.args || []).join(", ")})` : String(err?.shortMessage || err).slice(0, 120); }
+  base.push({ call: `queue(${o.seq}) Tally -> ${o.response} with one signature (attestor 1)`, tx: r.transactionHash, status: r.status, refused: why, forged_hash: hash });
+  if (r.status === "success") throw new Error("a one-key order was queued");
+  return `reverted on chain: ${why}; nextSeq still ${o.seq}`;
+}
+
+async function forgeTwoKeys() {
+  const { o, hash, sign } = await forged();
+  const r = await send("relayer", { address: d.validator, abi: validatorAbi, functionName: "queue",
+    args: [BigInt(o.seq), o.request_hash, o.response, o.response_uri, o.response_hash, o.tag, [await sign("attestor1"), await sign("attestor2")]] });
+  const b = await baseOrder(d, validatorAbi, o.seq);
+  run.forged = { seq: o.seq, response: o.response, hash };
+  base.push({ call: `queue(${o.seq}) Tally -> ${o.response} signed by attestors 1 + 2 (compromised)`, tx: r.transactionHash, state: b.state, ready_at: new Date(b.readyAt * 1000).toISOString(), forged_hash: hash });
+  return `order ${o.seq} queued with score ${o.response}: CardCheck never recorded it; ready at ${new Date(b.readyAt * 1000).toISOString()}`;
+}
+
+async function veto() {
+  const rows = await watchOnce({ who: "attestor3" });
+  for (const r of rows) base.push({ call: `veto(${r.seq}) by attestor 3: ${r.reason}`, tx: r.veto_tx });
+  const b = await baseOrder(d, validatorAbi, run.forged.seq);
+  if (b.state !== "vetoed") throw new Error("the forged order was not vetoed");
+  return `order ${run.forged.seq}: ${b.state} (${b.vetoReason}); the Validation Registry never saw ${run.forged.response}`;
 }
 
 await step("Tally points its ERC-8004 identity at tally.json", () => pointAt("tally", "agents/tally.json"));
@@ -105,12 +168,17 @@ await step("Polyglot asks CardCheck for validation", () => ask("polyglot", "poly
 await step("CardCheck checks Tally (honest: same domain, live A2A + MCP)", () => check("tally"));
 await step("CardCheck checks the Concierge (borrows Lumen Garden's domain)", () => check("concierge"));
 await step("CardCheck checks Polyglot (promises translation, serves echo)", () => check("polyglot"));
-await step("Relayer writes the three scores into the Validation Registry", relay);
+await step("Attestors 1 and 2 read the three orders from GenLayer, sign them, and queue them on Base", queue);
+await step("Forgery 1: one key alone queues another score for Tally (the v1 review's case)", forgeOneKey);
+await step("Forgery 2: attestors 1 and 2, compromised, queue that score for Tally", forgeTwoKeys);
+await step("The watcher (attestor 3) compares with GenLayer and vetoes it", veto);
+await step("After the delay the three genuine orders are settled into the Validation Registry", settle);
 await step("Tally swaps its registration file for tally-v2.json", () => pointAt("tally", "agents/tally-v2.json"));
 await step("Recheck of Tally's first request: the file is no longer its own", () => recheck("tally"));
 await step("Tally asks again, for tally-v2.json (adds ticket booking)", () => ask("tally-v2", "tally", "agents/tally-v2.json"));
 await step("CardCheck checks Tally v2", () => check("tally-v2"));
-await step("Relayer writes the recheck and the new score", relay);
+await step("The vetoed number is queued again with CardCheck's recheck; the new order is queued", queue);
+await step("After the delay the recheck and the new score are settled", settle);
 
 console.log("\nGenLayer stats", await read(scout, "stats"));
 console.log("registry", JSON.stringify(run.registry, (k, v) => (typeof v === "bigint" ? Number(v) : v)));

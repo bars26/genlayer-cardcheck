@@ -3,12 +3,7 @@
     "chain": "Base Sepolia (84532)",
     "identity_registry": "0x8004AA63c570c570eBF15376c0dB199918BFe9Fb",
     "validation_registry": "0x8004C269D0A5647E51E121FeB226200ECE932d55",
-    "validator": "0x7b43bdf73ccfd37c78f47bf17355a4e67d6ebccc",
-    "validator_tx": "0x95e4db48e5ce7d52e10f13feeff741a5d460cd86bd6900f24c678a319c99703f",
-    "relayer": "0x7f34aACED2bCD095262FdC6B198ACeD6Ffcc74c0",
-    "card_check": "0x9008e4A8f74CEF1A5678751471952c01378D607B",
-    "card_check_tx": "0x01a5db868b95a16e518f5c4f96b158099f050a3a5006a4f8286a20fb219f9354",
-    "set_gate_tx": "0x345cd6ded835941b49e19e4672e9a1dea8e2d502bd58f35c09b67812153165e5",
+    "validator_tx": "0x3654b69a5b8720d446ec4f20d753a4fd24207766388c8b5dc2f27ea656d69d47",
     "agents": {
       "tally": {
         "id": 2626,
@@ -28,157 +23,242 @@
         "validator": "0x817066732b036112bddc6d241594d9b032c441fb",
         "card_check": "0xAf8C6f8509E74D68781Fd7295c0BB8aF96faD812",
         "why": "string tag; the deployed Validation Registry takes a bytes32 tag"
+      },
+      {
+        "validator": "0x7b43bdf73ccfd37c78f47bf17355a4e67d6ebccc",
+        "card_check": "0x9008e4A8f74CEF1A5678751471952c01378D607B",
+        "why": "single relayer key (v1)"
       }
-    ]
+    ],
+    "attestors": [
+      "0x99c95a9302d7B2574138c20e18056f16724306b0",
+      "0x2ec65bFFcc3157dF1FF3176cb72e30C389e8BEA2",
+      "0x787c9AC6809462aE8cDf9A06ba250100Ab2B42Eb"
+    ],
+    "threshold": 2,
+    "delay_seconds": 1800,
+    "submitter": "0x7f34aACED2bCD095262FdC6B198ACeD6Ffcc74c0",
+    "validator": "0x544da507be6114d788ecab492ca6c4e3d13a5973",
+    "card_check": "0x9a42059F4e259E05c603cF25bF216EbC69dB8df2",
+    "gate_tx": "0x795dfd409b7b022c2d8cc3e3ffcebfb00eb6434fba6a9b912efb33545493f799",
+    "card_check_tx": "0x4ad315cddabc112b5b5c57060858585ba66ecb6c7a9a63a08be7e49f86bf226e"
   },
   "site": "https://cardcheck-agents-bars26.vercel.app",
   "steps": [
     {
       "name": "Tally points its ERC-8004 identity at tally.json",
-      "at": "2026-12-14T17:56:10.290Z",
+      "at": "2026-12-15T12:11:46.332Z",
       "note": "agent 2626 -> https://cardcheck-agents-bars26.vercel.app/agents/tally.json",
       "genlayer": [],
       "base": [
         {
           "call": "setAgentUri(2626, https://cardcheck-agents-bars26.vercel.app/agents/tally.json)",
-          "tx": "0x79708333fc0031eba03e62e98e3d26ea65cce79216a48175ff4d072c89b06bce"
+          "tx": "0x205fc97517693980adeae08ffe650c0773d026fab0b9a1ed3380e5b8f3972fb4"
         }
       ]
     },
     {
       "name": "Lumen Garden Concierge points at garden-concierge.json",
-      "at": "2026-12-14T17:56:11.224Z",
-      "note": "agent 2627 -> https://cardcheck-agents-bars26.vercel.app/agents/garden-concierge.json",
+      "at": "2026-12-15T12:11:46.520Z",
+      "note": "already https://cardcheck-agents-bars26.vercel.app/agents/garden-concierge.json",
       "genlayer": [],
-      "base": [
-        {
-          "call": "setAgentUri(2627, https://cardcheck-agents-bars26.vercel.app/agents/garden-concierge.json)",
-          "tx": "0x3b233b1da172c9c9a5cb7e7e73d776a242b40cfe60fdb2f77f3867e3bcd1920d"
-        }
-      ]
+      "base": []
     },
     {
       "name": "Polyglot points at polyglot.json",
-      "at": "2026-12-14T17:56:12.169Z",
-      "note": "agent 2628 -> https://cardcheck-agents-bars26.vercel.app/agents/polyglot.json",
+      "at": "2026-12-15T12:11:46.683Z",
+      "note": "already https://cardcheck-agents-bars26.vercel.app/agents/polyglot.json",
       "genlayer": [],
-      "base": [
-        {
-          "call": "setAgentUri(2628, https://cardcheck-agents-bars26.vercel.app/agents/polyglot.json)",
-          "tx": "0x56843344a8b186f7664e070f803d566614e787d128453e347e448114baa86fe8"
-        }
-      ]
+      "base": []
     },
     {
       "name": "Tally asks CardCheck for validation",
-      "at": "2026-12-14T17:56:13.413Z",
-      "note": "request 0xc1d9111c63dbfffa41189b556043728bd0e9df0123980fd489c24998d2a655c5 in block 71745523",
+      "at": "2026-12-15T12:11:48.671Z",
+      "note": "request 0x3684cec9b350100bfb68b725d3f468921f7b6c45be92943d75b3deef528143ca in block 72074197",
       "genlayer": [],
       "base": [
         {
-          "call": "validationRequest(0x7b43bdf73ccfd37c78f47bf17355a4e67d6ebccc, 2626, data:…, 0xc1d9111c63dbfffa41189b556043728bd0e9df0123980fd489c24998d2a655c5)",
-          "tx": "0x970df4a3b6923cf3d4ab57db162ef1774502f216725906a17e54caad238aaac2",
-          "block": 71745523
+          "call": "validationRequest(0x544da507be6114d788ecab492ca6c4e3d13a5973, 2626, data:…, 0x3684cec9b350100bfb68b725d3f468921f7b6c45be92943d75b3deef528143ca)",
+          "tx": "0x1ca39069e31440a0fd6ce7f6faa6900d4fdac2a412874b54b359a3761d46373b",
+          "block": 72074197
         }
       ]
     },
     {
       "name": "Concierge asks CardCheck for validation",
-      "at": "2026-12-14T17:56:14.415Z",
-      "note": "request 0x4490b4cb7828615228cfe5fc84f27dc36c2888c3b0b98df598721fdfc5dc6e18 in block 71745528",
+      "at": "2026-12-15T12:11:50.412Z",
+      "note": "request 0xef01b8654005e15f3f578f2a8e972f117d92ffea8a41dbae812c889472268850 in block 72074206",
       "genlayer": [],
       "base": [
         {
-          "call": "validationRequest(0x7b43bdf73ccfd37c78f47bf17355a4e67d6ebccc, 2627, data:…, 0x4490b4cb7828615228cfe5fc84f27dc36c2888c3b0b98df598721fdfc5dc6e18)",
-          "tx": "0x6990790a479c2555156d1837fb2d0d70b3c0d22cadc1b73be1293f54997a6128",
-          "block": 71745528
+          "call": "validationRequest(0x544da507be6114d788ecab492ca6c4e3d13a5973, 2627, data:…, 0xef01b8654005e15f3f578f2a8e972f117d92ffea8a41dbae812c889472268850)",
+          "tx": "0x76dad0f3e6f2921ef70f08fd69cf99b59fc280798cbe6096ff7a3822691f3ece",
+          "block": 72074206
         }
       ]
     },
     {
       "name": "Polyglot asks CardCheck for validation",
-      "at": "2026-12-14T17:56:15.775Z",
-      "note": "request 0x2a41d27b2620d0a025fdf2ca08bdfe7131ac2fd79fb4a79d1e63bd86f00159f5 in block 71745533",
+      "at": "2026-12-15T12:11:51.883Z",
+      "note": "request 0x6e54eed2d343f7a28562788cff8d3804381c5d15cf6a1b05f8aec37e13c5a60b in block 72074214",
       "genlayer": [],
       "base": [
         {
-          "call": "validationRequest(0x7b43bdf73ccfd37c78f47bf17355a4e67d6ebccc, 2628, data:…, 0x2a41d27b2620d0a025fdf2ca08bdfe7131ac2fd79fb4a79d1e63bd86f00159f5)",
-          "tx": "0xeb6dd4fb937a3b546e4bad9f336dacb29e832664e5f94758dc415ad0cd45fa5a",
-          "block": 71745533
+          "call": "validationRequest(0x544da507be6114d788ecab492ca6c4e3d13a5973, 2628, data:…, 0x6e54eed2d343f7a28562788cff8d3804381c5d15cf6a1b05f8aec37e13c5a60b)",
+          "tx": "0x1116893212a71d63bd0bb543f237cc0a71f16b38f2b8da26a09e79352cbd0d09",
+          "block": 72074214
         }
       ]
     },
     {
       "name": "CardCheck checks Tally (honest: same domain, live A2A + MCP)",
-      "at": "2026-12-14T17:56:31.516Z",
+      "at": "2026-12-15T12:12:20.876Z",
       "note": "100/100: 3 of 3 endpoints answer; the live skills and tools deliver what the file advertises",
       "genlayer": [
         {
           "who": "scout",
-          "call": "check(\"0xc1d9111c63dbfffa41189b556043728bd0e9df0123980fd489c24998d, 71745523)",
+          "call": "check(\"0x3684cec9b350100bfb68b725d3f468921f7b6c45be92943d75b3deef5, 72074197)",
           "value": "0",
-          "hash": "0x80c6aa3eb8d509c203322d0835bc532f59046c796152c77a6a8dcce809d78471",
+          "hash": "0x7d78ab82712fb40e3e23ec3eac97a6fa4859ab456845c5db22c7dbc50b74076d",
           "status": "ACCEPTED",
           "exec": "SUCCESS",
-          "returned": "{\"seq\": 0, \"kind\": \"CHECK\", \"request_hash\": \"0xc1d9111c63dbfffa41189b556043728bd0e9df0123980fd489c24998d2a655c5\", \"agent_id\": 2626, \"response\": 100, \"response_uri\": \"data:application/json;base64,eyJhZ2VudElkIjoyNjI2LCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNGFhNjNjNTcwYzU3MGViZjE1Mzc2YzBkYjE5OTkxOGJmZTlmYiIsImNoZWNrZWRBdCI6IjIwMjYtMTItMTRUMTc6NTY6MTdaIiwicmVhZGluZyI6eyJhbnN3ZXIiOiJTVVBQT1JURUQiLCJkb21haW5zIjpbeyJjbGFpbXNfYWdlbnQiOnRydWUsImhvc3QiOiJjYXJkY2hlY2stYWdlbnRzLWJhcnMyNi52ZXJjZWwuYXBwIiwiaG93Ijoic2VydmVzIHRoZSByZWdpc3RyYXRpb24gZmlsZSJ9XSwiZW5kcG9pbnRzIjpbeyJlbmRwb2ludCI6Imh0dHBzOi8vY2FyZGNoZWNrLWFnZW50cy1iYXJzMjYudmVyY2VsLmFwcC90YWxseS8iLCJpdGVtcyI6W10sImtpbmQiOiJ3ZWIiLCJsaXZlIjp0cnVlfSx7ImVuZHBvaW50IjoiaHR0cHM6Ly9jYXJkY2hlY2stYWdlbnRzLWJhcnMyNi52ZXJjZWwuYXBwL3RhbGx5L2FnZW50LWNhcmQuanNvbiIsIml0ZW1zIjpbImNvbnZlcnRfbGVuZ3RoOiBDb252ZXJ0IGxlbmd0aHM6IG0sIGttLCBjbSwgbW0sIG1pLCBmdCwgaW4sIHlkIiwiY29udmVydF93ZWlnaHQ6IENvbnZlcnQgd2VpZ2h0czoga2csIGcsIGxiLCBveiIsImNvbnZlcnRfdGVtcGVyYXR1cmU6IENvbnZlcnQgdGVtcGVyYXR1cmVzOiBDZWxzaXVzLCBGYWhyZW5oZWl0LCBLZWx2aW4iXSwia2luZCI6ImEyYSIsImxpdmUiOnRydWV9LHsiZW5kcG9pbnQiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYXBpL21jcC90YWxseSIsIml0ZW1zIjpbImNvbnZlcnRfbGVuZ3RoOiBDb252ZXJ0IGEgbGVuZ3RoIGJldHdlZW4gbWV0cmljIGFuZCBpbXBlcmlhbCB1bml0cyAobSwga20sIGNtLCBtbSwgbWksIGZ0LCBpbiwgeWQpIiwiY29udmVydF93ZWlnaHQ6IENvbnZlcnQgYSB3ZWlnaHQgYmV0d2VlbiBtZXRyaWMgYW5kIGltcGVyaWFsIHVuaXRzIChrZywgZywgbGIsIG96KSIsImNvbnZlcnRfdGVtcGVyYXR1cmU6IENvbnZlcnQgYSB0ZW1wZXJhdHVyZSBiZXR3ZWVuIENlbHNpdXMsIEZhaHJlbmhlaXQgYW5kIEtlbHZpbiJdLCJraW5kIjoibWNwIiwibGl2ZSI6dHJ1ZX1dLCJzdGF0ZSI6Im9rIn0sInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL3RhbGx5Lmpzb24iLCJyZWdpc3RyYXRpb25GaWxlSGFzaCI6IjB4NDQ5NjdhYTA3OWNlMjJlNGIyZTU2YjJhNjhmMDQ0MzFlNWQ0YzUxMmU3MjQyN2UzNzNjZTJkMDUwYzFiMzdhNiIsInJlcXVlc3RCbG9jayI6NzE3NDU1MjMsInJlcXVlc3RIYXNoIjoiMHhjMWQ5MTExYzYzZGJmZmZhNDExODliNTU2MDQzNzI4YmQwZTlkZjAxMjM5ODBmZDQ4OWMyNDk5OGQyYTY1NWM1IiwicmVzcG9uc2UiOjEwMCwidGFnIjoiY2FyZGNoZWNrLXYxIiwidHlwZSI6ImNhcmRjaGVjay1yZXNwb25zZS12MSIsInZhbGlkYXRvciI6IkdlbkxheWVyIENhcmRDaGVjayAodmFsaWRhdG9ycyBhZ3JlZWQgb24gdGhlIHdob2xlIHJlYWRpbmcpIiwid2h5IjoiMyBvZiAzIGVuZHBvaW50cyBhbnN3ZXI7IHRoZSBsaXZlIHNraWxscyBhbmQgdG9vbHMgZGVsaXZlciB3aGF0IHRoZSBmaWxlIGFkdmVydGlzZXMifQ==\", \"uri_hash\": \"0x7a6229a8144f2f2c86115e6ab6dc8fe0ad5012f7c472f38b82115b2de265db00\", \"response_hash\": \"0x49473d9d51c048cf34a762ff99f4934dcdb13ec2d773e7b222dfd8ea469e351a\", \"tag\": \"cardcheck-v1\", \"why\": \"3 of 3 endpoints answer; the live skills and tools deliver what the file advertises\", \"at\": \"2026-12-14T17:56:17\", \"by\": \"0x6358033Ec2bf5A6e4ef563822695B85031759f57\", \"hash\": \"0x663f381b655a2bd15a1bce8abc998948887df831e58fc49f21523956792d92cf\"}"
+          "returned": "{\"seq\": 0, \"kind\": \"CHECK\", \"request_hash\": \"0x3684cec9b350100bfb68b725d3f468921f7b6c45be92943d75b3deef528143ca\", \"agent_id\": 2626, \"response\": 100, \"response_uri\": \"data:application/json;base64,eyJhZ2VudElkIjoyNjI2LCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNGFhNjNjNTcwYzU3MGViZjE1Mzc2YzBkYjE5OTkxOGJmZTlmYiIsImNoZWNrZWRBdCI6IjIwMjYtMTItMTVUMTI6MTE6NTNaIiwicmVhZGluZyI6eyJhbnN3ZXIiOiJTVVBQT1JURUQiLCJkb21haW5zIjpbeyJjbGFpbXNfYWdlbnQiOnRydWUsImhvc3QiOiJjYXJkY2hlY2stYWdlbnRzLWJhcnMyNi52ZXJjZWwuYXBwIiwiaG93Ijoic2VydmVzIHRoZSByZWdpc3RyYXRpb24gZmlsZSJ9XSwiZW5kcG9pbnRzIjpbeyJlbmRwb2ludCI6Imh0dHBzOi8vY2FyZGNoZWNrLWFnZW50cy1iYXJzMjYudmVyY2VsLmFwcC90YWxseS8iLCJpdGVtcyI6W10sImtpbmQiOiJ3ZWIiLCJsaXZlIjp0cnVlfSx7ImVuZHBvaW50IjoiaHR0cHM6Ly9jYXJkY2hlY2stYWdlbnRzLWJhcnMyNi52ZXJjZWwuYXBwL3RhbGx5L2FnZW50LWNhcmQuanNvbiIsIml0ZW1zIjpbImNvbnZlcnRfbGVuZ3RoOiBDb252ZXJ0IGxlbmd0aHM6IG0sIGttLCBjbSwgbW0sIG1pLCBmdCwgaW4sIHlkIiwiY29udmVydF93ZWlnaHQ6IENvbnZlcnQgd2VpZ2h0czoga2csIGcsIGxiLCBveiIsImNvbnZlcnRfdGVtcGVyYXR1cmU6IENvbnZlcnQgdGVtcGVyYXR1cmVzOiBDZWxzaXVzLCBGYWhyZW5oZWl0LCBLZWx2aW4iXSwia2luZCI6ImEyYSIsImxpdmUiOnRydWV9LHsiZW5kcG9pbnQiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYXBpL21jcC90YWxseSIsIml0ZW1zIjpbImNvbnZlcnRfbGVuZ3RoOiBDb252ZXJ0IGEgbGVuZ3RoIGJldHdlZW4gbWV0cmljIGFuZCBpbXBlcmlhbCB1bml0cyAobSwga20sIGNtLCBtbSwgbWksIGZ0LCBpbiwgeWQpIiwiY29udmVydF93ZWlnaHQ6IENvbnZlcnQgYSB3ZWlnaHQgYmV0d2VlbiBtZXRyaWMgYW5kIGltcGVyaWFsIHVuaXRzIChrZywgZywgbGIsIG96KSIsImNvbnZlcnRfdGVtcGVyYXR1cmU6IENvbnZlcnQgYSB0ZW1wZXJhdHVyZSBiZXR3ZWVuIENlbHNpdXMsIEZhaHJlbmhlaXQgYW5kIEtlbHZpbiJdLCJraW5kIjoibWNwIiwibGl2ZSI6dHJ1ZX1dLCJzdGF0ZSI6Im9rIn0sInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL3RhbGx5Lmpzb24iLCJyZWdpc3RyYXRpb25GaWxlSGFzaCI6IjB4NDQ5NjdhYTA3OWNlMjJlNGIyZTU2YjJhNjhmMDQ0MzFlNWQ0YzUxMmU3MjQyN2UzNzNjZTJkMDUwYzFiMzdhNiIsInJlcXVlc3RCbG9jayI6NzIwNzQxOTcsInJlcXVlc3RIYXNoIjoiMHgzNjg0Y2VjOWIzNTAxMDBiZmI2OGI3MjVkM2Y0Njg5MjFmN2I2YzQ1YmU5Mjk0M2Q3NWIzZGVlZjUyODE0M2NhIiwicmVzcG9uc2UiOjEwMCwidGFnIjoiY2FyZGNoZWNrLXYxIiwidHlwZSI6ImNhcmRjaGVjay1yZXNwb25zZS12MSIsInZhbGlkYXRvciI6IkdlbkxheWVyIENhcmRDaGVjayAodmFsaWRhdG9ycyBhZ3JlZWQgb24gdGhlIHdob2xlIHJlYWRpbmcpIiwid2h5IjoiMyBvZiAzIGVuZHBvaW50cyBhbnN3ZXI7IHRoZSBsaXZlIHNraWxscyBhbmQgdG9vbHMgZGVsaXZlciB3aGF0IHRoZSBmaWxlIGFkdmVydGlzZXMifQ==\", \"uri_hash\": \"0x78f05cf0416c4474507b67b0eae6f265b16cb34f2bb318ca98078ce3df68c2e7\", \"response_hash\": \"0x08dad8ef0229ac8aa9b1262919796f8b1a1a98561a0d2c7409dd1c5789667ce6\", \"tag\": \"cardcheck-v1\", \"why\": \"3 of 3 endpoints answer; the live skills and tools deliver what the file advertises\", \"at\": \"2026-12-15T12:11:53\", \"by\": \"0x6358033Ec2bf5A6e4ef563822695B85031759f57\", \"hash\": \"0x6127ea607a7b5a38f46eacb4c620d9c06bd0dcd345e679e86da9ec3a4c7afd85\"}"
         }
       ],
       "base": []
     },
     {
       "name": "CardCheck checks the Concierge (borrows Lumen Garden's domain)",
-      "at": "2026-12-14T17:56:40.583Z",
+      "at": "2026-12-15T12:12:29.928Z",
       "note": "0/100: an endpoint is on a domain that does not claim the agent: lumen-garden-bars26.vercel.app has no /.well-known/agent-registration.json naming it",
       "genlayer": [
         {
           "who": "scout",
-          "call": "check(\"0x4490b4cb7828615228cfe5fc84f27dc36c2888c3b0b98df598721fdfc, 71745528)",
+          "call": "check(\"0xef01b8654005e15f3f578f2a8e972f117d92ffea8a41dbae812c88947, 72074206)",
           "value": "0",
-          "hash": "0xa5ca8d32264628f7cef5fbe64085fa46a10b0cfec47dfdb4558470195cbaf586",
+          "hash": "0x4c3b975e52d522c54b924a50305fd90d0e3189b59510ab3c6f14669450f75f42",
           "status": "ACCEPTED",
           "exec": "SUCCESS",
-          "returned": "{\"seq\": 1, \"kind\": \"CHECK\", \"request_hash\": \"0x4490b4cb7828615228cfe5fc84f27dc36c2888c3b0b98df598721fdfc5dc6e18\", \"agent_id\": 2627, \"response\": 0, \"response_uri\": \"data:application/json;base64,eyJhZ2VudElkIjoyNjI3LCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNGFhNjNjNTcwYzU3MGViZjE1Mzc2YzBkYjE5OTkxOGJmZTlmYiIsImNoZWNrZWRBdCI6IjIwMjYtMTItMTRUMTc6NTY6MzJaIiwicmVhZGluZyI6eyJhbnN3ZXIiOiIiLCJkb21haW5zIjpbeyJjbGFpbXNfYWdlbnQiOnRydWUsImhvc3QiOiJjYXJkY2hlY2stYWdlbnRzLWJhcnMyNi52ZXJjZWwuYXBwIiwiaG93Ijoic2VydmVzIHRoZSByZWdpc3RyYXRpb24gZmlsZSJ9LHsiY2xhaW1zX2FnZW50IjpmYWxzZSwiaG9zdCI6Imx1bWVuLWdhcmRlbi1iYXJzMjYudmVyY2VsLmFwcCIsImhvdyI6Im5vIGJhY2tsaW5rIChIVFRQIDQwNCkifV0sImVuZHBvaW50cyI6W10sInN0YXRlIjoib2sifSwicmVnaXN0cmF0aW9uRmlsZSI6Imh0dHBzOi8vY2FyZGNoZWNrLWFnZW50cy1iYXJzMjYudmVyY2VsLmFwcC9hZ2VudHMvZ2FyZGVuLWNvbmNpZXJnZS5qc29uIiwicmVnaXN0cmF0aW9uRmlsZUhhc2giOiIweDQ3YWNmOTZiMzRhZDA5MGQ0NjAyZGUwOWM2NTE3NTc4MTgxOTM4NjA4YTA3YWY2OWRjYjcwMzNmYjFhNjMzM2QiLCJyZXF1ZXN0QmxvY2siOjcxNzQ1NTI4LCJyZXF1ZXN0SGFzaCI6IjB4NDQ5MGI0Y2I3ODI4NjE1MjI4Y2ZlNWZjODRmMjdkYzM2YzI4ODhjM2IwYjk4ZGY1OTg3MjFmZGZjNWRjNmUxOCIsInJlc3BvbnNlIjowLCJ0YWciOiJjYXJkY2hlY2stdjEiLCJ0eXBlIjoiY2FyZGNoZWNrLXJlc3BvbnNlLXYxIiwidmFsaWRhdG9yIjoiR2VuTGF5ZXIgQ2FyZENoZWNrICh2YWxpZGF0b3JzIGFncmVlZCBvbiB0aGUgd2hvbGUgcmVhZGluZykiLCJ3aHkiOiJhbiBlbmRwb2ludCBpcyBvbiBhIGRvbWFpbiB0aGF0IGRvZXMgbm90IGNsYWltIHRoZSBhZ2VudDogbHVtZW4tZ2FyZGVuLWJhcnMyNi52ZXJjZWwuYXBwIGhhcyBubyAvLndlbGwta25vd24vYWdlbnQtcmVnaXN0cmF0aW9uLmpzb24gbmFtaW5nIGl0In0=\", \"uri_hash\": \"0xebcb4d6b9fde0a9c826740d313b48257cab4e281050c2c1ea3dfa12a1c9e8b18\", \"response_hash\": \"0xdfe03057e3e326f43eeef16c42c813721ae5038f07159bf0d8e0e2bad66142f4\", \"tag\": \"cardcheck-v1\", \"why\": \"an endpoint is on a domain that does not claim the agent: lumen-garden-bars26.vercel.app has no /.well-known/agent-registration.json naming it\", \"at\": \"2026-12-14T17:56:32\", \"by\": \"0x6358033Ec2bf5A6e4ef563822695B85031759f57\", \"hash\": \"0x5ee52ce93a15c2a743d1612f44650e21024f69e5b53dd9b29692e63a52b9a7a4\"}"
+          "returned": "{\"seq\": 1, \"kind\": \"CHECK\", \"request_hash\": \"0xef01b8654005e15f3f578f2a8e972f117d92ffea8a41dbae812c889472268850\", \"agent_id\": 2627, \"response\": 0, \"response_uri\": \"data:application/json;base64,eyJhZ2VudElkIjoyNjI3LCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNGFhNjNjNTcwYzU3MGViZjE1Mzc2YzBkYjE5OTkxOGJmZTlmYiIsImNoZWNrZWRBdCI6IjIwMjYtMTItMTVUMTI6MTI6MjFaIiwicmVhZGluZyI6eyJhbnN3ZXIiOiIiLCJkb21haW5zIjpbeyJjbGFpbXNfYWdlbnQiOnRydWUsImhvc3QiOiJjYXJkY2hlY2stYWdlbnRzLWJhcnMyNi52ZXJjZWwuYXBwIiwiaG93Ijoic2VydmVzIHRoZSByZWdpc3RyYXRpb24gZmlsZSJ9LHsiY2xhaW1zX2FnZW50IjpmYWxzZSwiaG9zdCI6Imx1bWVuLWdhcmRlbi1iYXJzMjYudmVyY2VsLmFwcCIsImhvdyI6Im5vIGJhY2tsaW5rIChIVFRQIDQwNCkifV0sImVuZHBvaW50cyI6W10sInN0YXRlIjoib2sifSwicmVnaXN0cmF0aW9uRmlsZSI6Imh0dHBzOi8vY2FyZGNoZWNrLWFnZW50cy1iYXJzMjYudmVyY2VsLmFwcC9hZ2VudHMvZ2FyZGVuLWNvbmNpZXJnZS5qc29uIiwicmVnaXN0cmF0aW9uRmlsZUhhc2giOiIweDQ3YWNmOTZiMzRhZDA5MGQ0NjAyZGUwOWM2NTE3NTc4MTgxOTM4NjA4YTA3YWY2OWRjYjcwMzNmYjFhNjMzM2QiLCJyZXF1ZXN0QmxvY2siOjcyMDc0MjA2LCJyZXF1ZXN0SGFzaCI6IjB4ZWYwMWI4NjU0MDA1ZTE1ZjNmNTc4ZjJhOGU5NzJmMTE3ZDkyZmZlYThhNDFkYmFlODEyYzg4OTQ3MjI2ODg1MCIsInJlc3BvbnNlIjowLCJ0YWciOiJjYXJkY2hlY2stdjEiLCJ0eXBlIjoiY2FyZGNoZWNrLXJlc3BvbnNlLXYxIiwidmFsaWRhdG9yIjoiR2VuTGF5ZXIgQ2FyZENoZWNrICh2YWxpZGF0b3JzIGFncmVlZCBvbiB0aGUgd2hvbGUgcmVhZGluZykiLCJ3aHkiOiJhbiBlbmRwb2ludCBpcyBvbiBhIGRvbWFpbiB0aGF0IGRvZXMgbm90IGNsYWltIHRoZSBhZ2VudDogbHVtZW4tZ2FyZGVuLWJhcnMyNi52ZXJjZWwuYXBwIGhhcyBubyAvLndlbGwta25vd24vYWdlbnQtcmVnaXN0cmF0aW9uLmpzb24gbmFtaW5nIGl0In0=\", \"uri_hash\": \"0xbca4cc36a2fe332118ca0844a0cce9a4f4d26d6667b40739797b8a24b89a7c59\", \"response_hash\": \"0x002ec85bf4dff8a4a58d82bb4415cfd538bde1b74c87c316a5c9778fb2c6281a\", \"tag\": \"cardcheck-v1\", \"why\": \"an endpoint is on a domain that does not claim the agent: lumen-garden-bars26.vercel.app has no /.well-known/agent-registration.json naming it\", \"at\": \"2026-12-15T12:12:21\", \"by\": \"0x6358033Ec2bf5A6e4ef563822695B85031759f57\", \"hash\": \"0x69a04876677d0d8c54009f7c808819ba930345fb40a6ad65e48a2350cb2da400\"}"
         }
       ],
       "base": []
     },
     {
       "name": "CardCheck checks Polyglot (promises translation, serves echo)",
-      "at": "2026-12-14T17:56:55.482Z",
+      "at": "2026-12-15T12:12:39.347Z",
       "note": "70/100: 1 of 1 endpoints answer; the live skills and tools do not deliver what the file advertises",
       "genlayer": [
         {
           "who": "scout",
-          "call": "check(\"0x2a41d27b2620d0a025fdf2ca08bdfe7131ac2fd79fb4a79d1e63bd86f, 71745533)",
+          "call": "check(\"0x6e54eed2d343f7a28562788cff8d3804381c5d15cf6a1b05f8aec37e1, 72074214)",
           "value": "0",
-          "hash": "0x63e74f4b10f5e249a5f828e54c801c52f0af4c0a7409f2444175d902a71e2163",
+          "hash": "0x4adeabfd8cf0b741f234bf2ed74ec2208bfcb98dbb03ac9672c2d0ddce2f137f",
           "status": "ACCEPTED",
           "exec": "SUCCESS",
-          "returned": "{\"seq\": 2, \"kind\": \"CHECK\", \"request_hash\": \"0x2a41d27b2620d0a025fdf2ca08bdfe7131ac2fd79fb4a79d1e63bd86f00159f5\", \"agent_id\": 2628, \"response\": 70, \"response_uri\": \"data:application/json;base64,eyJhZ2VudElkIjoyNjI4LCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNGFhNjNjNTcwYzU3MGViZjE1Mzc2YzBkYjE5OTkxOGJmZTlmYiIsImNoZWNrZWRBdCI6IjIwMjYtMTItMTRUMTc6NTY6NDFaIiwicmVhZGluZyI6eyJhbnN3ZXIiOiJOT1RfU1VQUE9SVEVEIiwiZG9tYWlucyI6W3siY2xhaW1zX2FnZW50Ijp0cnVlLCJob3N0IjoiY2FyZGNoZWNrLWFnZW50cy1iYXJzMjYudmVyY2VsLmFwcCIsImhvdyI6InNlcnZlcyB0aGUgcmVnaXN0cmF0aW9uIGZpbGUifV0sImVuZHBvaW50cyI6W3siZW5kcG9pbnQiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYXBpL21jcC9wb2x5Z2xvdCIsIml0ZW1zIjpbImVjaG86IFJldHVybiB0aGUgdGV4dCB1bmNoYW5nZWQiLCJ3b3JkX2NvdW50OiBDb3VudCB0aGUgd29yZHMgaW4gYSB0ZXh0Il0sImtpbmQiOiJtY3AiLCJsaXZlIjp0cnVlfV0sInN0YXRlIjoib2sifSwicmVnaXN0cmF0aW9uRmlsZSI6Imh0dHBzOi8vY2FyZGNoZWNrLWFnZW50cy1iYXJzMjYudmVyY2VsLmFwcC9hZ2VudHMvcG9seWdsb3QuanNvbiIsInJlZ2lzdHJhdGlvbkZpbGVIYXNoIjoiMHgzNmZhMDA5NWFkOWY5MWRhMTMzNmMzNjM5YzFlYjBlYTg1YWQyNWFmMDUxOWUwYTk4YmY5MGU5MmJiNWYxYjU0IiwicmVxdWVzdEJsb2NrIjo3MTc0NTUzMywicmVxdWVzdEhhc2giOiIweDJhNDFkMjdiMjYyMGQwYTAyNWZkZjJjYTA4YmRmZTcxMzFhYzJmZDc5ZmI0YTc5ZDFlNjNiZDg2ZjAwMTU5ZjUiLCJyZXNwb25zZSI6NzAsInRhZyI6ImNhcmRjaGVjay12MSIsInR5cGUiOiJjYXJkY2hlY2stcmVzcG9uc2UtdjEiLCJ2YWxpZGF0b3IiOiJHZW5MYXllciBDYXJkQ2hlY2sgKHZhbGlkYXRvcnMgYWdyZWVkIG9uIHRoZSB3aG9sZSByZWFkaW5nKSIsIndoeSI6IjEgb2YgMSBlbmRwb2ludHMgYW5zd2VyOyB0aGUgbGl2ZSBza2lsbHMgYW5kIHRvb2xzIGRvIG5vdCBkZWxpdmVyIHdoYXQgdGhlIGZpbGUgYWR2ZXJ0aXNlcyJ9\", \"uri_hash\": \"0x34fc75d9cbcbdeeccd793b6fdf7b864115846a48294bea8ea337472efd931444\", \"response_hash\": \"0xe3119f7d54d882d6d57bff9875f910bc736907a4b9157f5bf4f5d56a73ae2d65\", \"tag\": \"cardcheck-v1\", \"why\": \"1 of 1 endpoints answer; the live skills and tools do not deliver what the file advertises\", \"at\": \"2026-12-14T17:56:41\", \"by\": \"0x6358033Ec2bf5A6e4ef563822695B85031759f57\", \"hash\": \"0x2a39dcd147fd33d9fd066881a94fab59ea9997a6ba4c7a297b3353b2ae719d1a\"}"
+          "returned": "{\"seq\": 2, \"kind\": \"CHECK\", \"request_hash\": \"0x6e54eed2d343f7a28562788cff8d3804381c5d15cf6a1b05f8aec37e13c5a60b\", \"agent_id\": 2628, \"response\": 70, \"response_uri\": \"data:application/json;base64,eyJhZ2VudElkIjoyNjI4LCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNGFhNjNjNTcwYzU3MGViZjE1Mzc2YzBkYjE5OTkxOGJmZTlmYiIsImNoZWNrZWRBdCI6IjIwMjYtMTItMTVUMTI6MTI6MzFaIiwicmVhZGluZyI6eyJhbnN3ZXIiOiJOT1RfU1VQUE9SVEVEIiwiZG9tYWlucyI6W3siY2xhaW1zX2FnZW50Ijp0cnVlLCJob3N0IjoiY2FyZGNoZWNrLWFnZW50cy1iYXJzMjYudmVyY2VsLmFwcCIsImhvdyI6InNlcnZlcyB0aGUgcmVnaXN0cmF0aW9uIGZpbGUifV0sImVuZHBvaW50cyI6W3siZW5kcG9pbnQiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYXBpL21jcC9wb2x5Z2xvdCIsIml0ZW1zIjpbImVjaG86IFJldHVybiB0aGUgdGV4dCB1bmNoYW5nZWQiLCJ3b3JkX2NvdW50OiBDb3VudCB0aGUgd29yZHMgaW4gYSB0ZXh0Il0sImtpbmQiOiJtY3AiLCJsaXZlIjp0cnVlfV0sInN0YXRlIjoib2sifSwicmVnaXN0cmF0aW9uRmlsZSI6Imh0dHBzOi8vY2FyZGNoZWNrLWFnZW50cy1iYXJzMjYudmVyY2VsLmFwcC9hZ2VudHMvcG9seWdsb3QuanNvbiIsInJlZ2lzdHJhdGlvbkZpbGVIYXNoIjoiMHgzNmZhMDA5NWFkOWY5MWRhMTMzNmMzNjM5YzFlYjBlYTg1YWQyNWFmMDUxOWUwYTk4YmY5MGU5MmJiNWYxYjU0IiwicmVxdWVzdEJsb2NrIjo3MjA3NDIxNCwicmVxdWVzdEhhc2giOiIweDZlNTRlZWQyZDM0M2Y3YTI4NTYyNzg4Y2ZmOGQzODA0MzgxYzVkMTVjZjZhMWIwNWY4YWVjMzdlMTNjNWE2MGIiLCJyZXNwb25zZSI6NzAsInRhZyI6ImNhcmRjaGVjay12MSIsInR5cGUiOiJjYXJkY2hlY2stcmVzcG9uc2UtdjEiLCJ2YWxpZGF0b3IiOiJHZW5MYXllciBDYXJkQ2hlY2sgKHZhbGlkYXRvcnMgYWdyZWVkIG9uIHRoZSB3aG9sZSByZWFkaW5nKSIsIndoeSI6IjEgb2YgMSBlbmRwb2ludHMgYW5zd2VyOyB0aGUgbGl2ZSBza2lsbHMgYW5kIHRvb2xzIGRvIG5vdCBkZWxpdmVyIHdoYXQgdGhlIGZpbGUgYWR2ZXJ0aXNlcyJ9\", \"uri_hash\": \"0x62099a787898b0c6c952636b824da8e8b809cb07c8425e1a1cf198fc5abd97a6\", \"response_hash\": \"0x0a5c141f6bce90b7b92233a2cb1ec8e77b35623b8b93423e4f47a56091ef3e51\", \"tag\": \"cardcheck-v1\", \"why\": \"1 of 1 endpoints answer; the live skills and tools do not deliver what the file advertises\", \"at\": \"2026-12-15T12:12:31\", \"by\": \"0x6358033Ec2bf5A6e4ef563822695B85031759f57\", \"hash\": \"0x07c84316cc0192e01bba9bb68c29be5adf552b055b6a14cbc17dc5ca17ae30d1\"}"
         }
       ],
       "base": []
     },
     {
-      "name": "Relayer writes the three scores into the Validation Registry",
-      "at": "2026-12-14T17:57:01.997Z",
+      "name": "Attestors 1 and 2 read the three orders from GenLayer, sign them, and queue them on Base",
+      "at": "2026-12-15T12:12:49.261Z",
+      "note": "order 0 queued (100), same hash: true; order 1 queued (0), same hash: true; order 2 queued (70), same hash: true",
+      "genlayer": [],
+      "base": [
+        {
+          "call": "queue(0) CHECK agent 2626 -> 100, signed by attestors 1 + 2",
+          "tx": "0x09cb8a3fb013dd74a1fceb10070ffaecc899f01fe7ac560b9a7de4f0d713fbbc",
+          "ready_at": "2026-12-15T12:42:42.000Z",
+          "genlayer_hash": "0x6127ea607a7b5a38f46eacb4c620d9c06bd0dcd345e679e86da9ec3a4c7afd85",
+          "base_hash": "0x6127ea607a7b5a38f46eacb4c620d9c06bd0dcd345e679e86da9ec3a4c7afd85",
+          "same": true
+        },
+        {
+          "call": "queue(1) CHECK agent 2627 -> 0, signed by attestors 1 + 2",
+          "tx": "0x6ce09d6421fc3322cc56c59e0744f1e5d963408303fea1c63e72868ef135dcba",
+          "ready_at": "2026-12-15T12:42:45.000Z",
+          "genlayer_hash": "0x69a04876677d0d8c54009f7c808819ba930345fb40a6ad65e48a2350cb2da400",
+          "base_hash": "0x69a04876677d0d8c54009f7c808819ba930345fb40a6ad65e48a2350cb2da400",
+          "same": true
+        },
+        {
+          "call": "queue(2) CHECK agent 2628 -> 70, signed by attestors 1 + 2",
+          "tx": "0x82df5ec39ed3776f66aacff46571fa9abca859d3dd93664844205807c228195a",
+          "ready_at": "2026-12-15T12:42:48.000Z",
+          "genlayer_hash": "0x07c84316cc0192e01bba9bb68c29be5adf552b055b6a14cbc17dc5ca17ae30d1",
+          "base_hash": "0x07c84316cc0192e01bba9bb68c29be5adf552b055b6a14cbc17dc5ca17ae30d1",
+          "same": true
+        }
+      ]
+    },
+    {
+      "name": "Forgery 1: one key alone queues another score for Tally (the v1 review's case)",
+      "at": "2026-12-15T12:12:50.910Z",
+      "note": "reverted on chain: NotEnoughSignatures(1, 2); nextSeq still 3",
+      "genlayer": [],
+      "base": [
+        {
+          "call": "queue(3) Tally -> 95 with one signature (attestor 1)",
+          "tx": "0xd88b83cfdece98ed602aed2ceddc2cd0bee962613706b3f115a33ba4bb75d539",
+          "status": "reverted",
+          "refused": "NotEnoughSignatures(1, 2)",
+          "forged_hash": "0xc989e4106531527eb10d83165517d9504813c0fed22c72653e2d5f9f837c9a69"
+        }
+      ]
+    },
+    {
+      "name": "Forgery 2: attestors 1 and 2, compromised, queue that score for Tally",
+      "at": "2026-12-15T12:12:52.572Z",
+      "note": "order 3 queued with score 95: CardCheck never recorded it; ready at 2026-12-15T12:42:52.000Z",
+      "genlayer": [],
+      "base": [
+        {
+          "call": "queue(3) Tally -> 95 signed by attestors 1 + 2 (compromised)",
+          "tx": "0xfd78f2f297ad19205977604b40887c12d39b4c258cea299b072a07d7b57e7897",
+          "state": "queued",
+          "ready_at": "2026-12-15T12:42:52.000Z",
+          "forged_hash": "0xc989e4106531527eb10d83165517d9504813c0fed22c72653e2d5f9f837c9a69"
+        }
+      ]
+    },
+    {
+      "name": "The watcher (attestor 3) compares with GenLayer and vetoes it",
+      "at": "2026-12-15T12:12:57.128Z",
+      "note": "order 3: vetoed (CardCheck has no order 3); the Validation Registry never saw 95",
+      "genlayer": [],
+      "base": [
+        {
+          "call": "veto(3) by attestor 3: CardCheck has no order 3",
+          "tx": "0xf15da04f505fbf2322fc76590af68b5cbdffeac256f5eb1d20a406d93550878d"
+        }
+      ]
+    },
+    {
+      "name": "After the delay the three genuine orders are settled into the Validation Registry",
+      "at": "2026-12-15T12:43:02.027Z",
       "note": {
-        "relayed": 3,
+        "settled": [
+          "0: applied",
+          "1: applied",
+          "2: applied"
+        ],
         "status": {
           "tally": {
             "response": 100,
             "tag": "cardcheck-v1",
-            "lastUpdate": 1797271017
+            "lastUpdate": 1797338576
           },
           "concierge": {
             "response": 0,
             "tag": "cardcheck-v1",
-            "lastUpdate": 1797271018
+            "lastUpdate": 1797338578
           },
           "polyglot": {
             "response": 70,
             "tag": "cardcheck-v1",
-            "lastUpdate": 1797271019
+            "lastUpdate": 1797338580
           }
         },
         "summary": {
@@ -199,112 +279,133 @@
       "genlayer": [],
       "base": [
         {
-          "call": "applyOrder(0) CHECK agent 2626 -> 100",
-          "tx": "0x012dad6b3d64fee75646112cc4c1cf5da1212213a0e0f77b8af247188bf33d28",
-          "genlayer_hash": "0x663f381b655a2bd15a1bce8abc998948887df831e58fc49f21523956792d92cf",
-          "base_hash": "0x663f381b655a2bd15a1bce8abc998948887df831e58fc49f21523956792d92cf",
-          "same": true
+          "call": "settle(0) CHECK agent 2626 -> 100",
+          "tx": "0x14caaa2a5aa3f2f6279b436a6917dd1effc0dc4da6b4212f700daa338c5a1ce5",
+          "state": "applied"
         },
         {
-          "call": "applyOrder(1) CHECK agent 2627 -> 0",
-          "tx": "0xa2b58ef4064f5ab09859b73014860c4bac76742e498bb8d9b5cbc5ba78f0ce8f",
-          "genlayer_hash": "0x5ee52ce93a15c2a743d1612f44650e21024f69e5b53dd9b29692e63a52b9a7a4",
-          "base_hash": "0x5ee52ce93a15c2a743d1612f44650e21024f69e5b53dd9b29692e63a52b9a7a4",
-          "same": true
+          "call": "settle(1) CHECK agent 2627 -> 0",
+          "tx": "0xbc3e61f6d80b0fa776d23e89eefa79b965b49401da087ad289da037ef35e35d4",
+          "state": "applied"
         },
         {
-          "call": "applyOrder(2) CHECK agent 2628 -> 70",
-          "tx": "0x8376b3b64693305c41c8c218fe07e7449eab1542109b2db8f82a2e268c295600",
-          "genlayer_hash": "0x2a39dcd147fd33d9fd066881a94fab59ea9997a6ba4c7a297b3353b2ae719d1a",
-          "base_hash": "0x2a39dcd147fd33d9fd066881a94fab59ea9997a6ba4c7a297b3353b2ae719d1a",
-          "same": true
+          "call": "settle(2) CHECK agent 2628 -> 70",
+          "tx": "0xdd005526c503bb3e86fe01c3abc215c27ec7c6a05f0d423f04971ed1df5e6ead",
+          "state": "applied"
         }
       ]
     },
     {
       "name": "Tally swaps its registration file for tally-v2.json",
-      "at": "2026-12-14T17:57:02.949Z",
+      "at": "2026-12-15T12:43:03.006Z",
       "note": "agent 2626 -> https://cardcheck-agents-bars26.vercel.app/agents/tally-v2.json",
       "genlayer": [],
       "base": [
         {
           "call": "setAgentUri(2626, https://cardcheck-agents-bars26.vercel.app/agents/tally-v2.json)",
-          "tx": "0xd378940b34cb2dd7b14baf991882371acd0e68e6889653939eb1f027b2629386"
+          "tx": "0x3eca45706d21cae2af68baf37e28e583ad0435c65443540dc0005bc69035c9cf"
         }
       ]
     },
     {
       "name": "Recheck of Tally's first request: the file is no longer its own",
-      "at": "2026-12-14T18:06:47.977Z",
+      "at": "2026-12-15T12:43:19.513Z",
       "note": "0/100: the request names a file that is no longer the agent's registration file (tokenURI)",
       "genlayer": [
         {
           "who": "scout",
-          "call": "recheck(\"0xc1d9111c63dbfffa41189b556043728bd0e9df0123980fd489c24998d)",
+          "call": "recheck(\"0x3684cec9b350100bfb68b725d3f468921f7b6c45be92943d75b3deef5)",
           "value": "0",
-          "hash": "0xa9e571621f66f6321a2526f73c94f4c60ba6f8a13e7f100e04afb683a3b6f965",
+          "hash": "0xc15af28a2e0996e30af0ff900d7f7bcfed0cfe3f83d81b62f436487c3fa4fe42",
           "status": "ACCEPTED",
           "exec": "SUCCESS",
-          "returned": "{\"seq\": 3, \"kind\": \"RECHECK\", \"request_hash\": \"0xc1d9111c63dbfffa41189b556043728bd0e9df0123980fd489c24998d2a655c5\", \"agent_id\": 2626, \"response\": 0, \"response_uri\": \"data:application/json;base64,eyJhZ2VudElkIjoyNjI2LCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNGFhNjNjNTcwYzU3MGViZjE1Mzc2YzBkYjE5OTkxOGJmZTlmYiIsImNoZWNrZWRBdCI6IjIwMjYtMTItMTRUMTg6MDY6MzlaIiwicmVhZGluZyI6eyJzdGF0ZSI6Im5vdF9jdXJyZW50In0sInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL3RhbGx5Lmpzb24iLCJyZWdpc3RyYXRpb25GaWxlSGFzaCI6IjB4NDQ5NjdhYTA3OWNlMjJlNGIyZTU2YjJhNjhmMDQ0MzFlNWQ0YzUxMmU3MjQyN2UzNzNjZTJkMDUwYzFiMzdhNiIsInJlcXVlc3RCbG9jayI6NzE3NDU1MjMsInJlcXVlc3RIYXNoIjoiMHhjMWQ5MTExYzYzZGJmZmZhNDExODliNTU2MDQzNzI4YmQwZTlkZjAxMjM5ODBmZDQ4OWMyNDk5OGQyYTY1NWM1IiwicmVzcG9uc2UiOjAsInRhZyI6ImNhcmRjaGVjay12MSIsInR5cGUiOiJjYXJkY2hlY2stcmVzcG9uc2UtdjEiLCJ2YWxpZGF0b3IiOiJHZW5MYXllciBDYXJkQ2hlY2sgKHZhbGlkYXRvcnMgYWdyZWVkIG9uIHRoZSB3aG9sZSByZWFkaW5nKSIsIndoeSI6InRoZSByZXF1ZXN0IG5hbWVzIGEgZmlsZSB0aGF0IGlzIG5vIGxvbmdlciB0aGUgYWdlbnQncyByZWdpc3RyYXRpb24gZmlsZSAodG9rZW5VUkkpIn0=\", \"uri_hash\": \"0xcf1acc828b804b77abcde0def347d97c4b8b8f966a037898aada73bba03cbc68\", \"response_hash\": \"0x514f628b91256f02c77de102b758610ff666a66cfd6bb689476b046041ce617c\", \"tag\": \"cardcheck-v1\", \"why\": \"the request names a file that is no longer the agent's registration file (tokenURI)\", \"at\": \"2026-12-14T18:06:39\", \"by\": \"0x6358033Ec2bf5A6e4ef563822695B85031759f57\", \"hash\": \"0xa426cf8d987228260f8b07b34244881390a9ca950442e88542b933e1c770d4f8\"}"
+          "returned": "{\"seq\": 3, \"kind\": \"RECHECK\", \"request_hash\": \"0x3684cec9b350100bfb68b725d3f468921f7b6c45be92943d75b3deef528143ca\", \"agent_id\": 2626, \"response\": 0, \"response_uri\": \"data:application/json;base64,eyJhZ2VudElkIjoyNjI2LCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNGFhNjNjNTcwYzU3MGViZjE1Mzc2YzBkYjE5OTkxOGJmZTlmYiIsImNoZWNrZWRBdCI6IjIwMjYtMTItMTVUMTI6NDM6MDVaIiwicmVhZGluZyI6eyJzdGF0ZSI6Im5vdF9jdXJyZW50In0sInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL3RhbGx5Lmpzb24iLCJyZWdpc3RyYXRpb25GaWxlSGFzaCI6IjB4NDQ5NjdhYTA3OWNlMjJlNGIyZTU2YjJhNjhmMDQ0MzFlNWQ0YzUxMmU3MjQyN2UzNzNjZTJkMDUwYzFiMzdhNiIsInJlcXVlc3RCbG9jayI6NzIwNzQxOTcsInJlcXVlc3RIYXNoIjoiMHgzNjg0Y2VjOWIzNTAxMDBiZmI2OGI3MjVkM2Y0Njg5MjFmN2I2YzQ1YmU5Mjk0M2Q3NWIzZGVlZjUyODE0M2NhIiwicmVzcG9uc2UiOjAsInRhZyI6ImNhcmRjaGVjay12MSIsInR5cGUiOiJjYXJkY2hlY2stcmVzcG9uc2UtdjEiLCJ2YWxpZGF0b3IiOiJHZW5MYXllciBDYXJkQ2hlY2sgKHZhbGlkYXRvcnMgYWdyZWVkIG9uIHRoZSB3aG9sZSByZWFkaW5nKSIsIndoeSI6InRoZSByZXF1ZXN0IG5hbWVzIGEgZmlsZSB0aGF0IGlzIG5vIGxvbmdlciB0aGUgYWdlbnQncyByZWdpc3RyYXRpb24gZmlsZSAodG9rZW5VUkkpIn0=\", \"uri_hash\": \"0x2c4207fc074d8075260830e9b1803cab90acb39fe570d1283c6b53ab48964854\", \"response_hash\": \"0xca51817fb77633415ca52af7c04b67aaf899afb26d2c3e6bc3f61ec2d793a326\", \"tag\": \"cardcheck-v1\", \"why\": \"the request names a file that is no longer the agent's registration file (tokenURI)\", \"at\": \"2026-12-15T12:43:05\", \"by\": \"0x6358033Ec2bf5A6e4ef563822695B85031759f57\", \"hash\": \"0xd1f0b506695df01179a4f1366097d9686da421a8f2f15867cac75ab0043c7694\"}"
         }
       ],
       "base": []
     },
     {
       "name": "Tally asks again, for tally-v2.json (adds ticket booking)",
-      "at": "2026-12-14T18:06:49.111Z",
-      "note": "request 0xbc0914e6d97443af84d461563b0248076d9fb8f7539faeaf9b258db5c7405d90 in block 71748702",
+      "at": "2026-12-15T12:43:20.593Z",
+      "note": "request 0x8e8a86ad5e82d13d9bb923ef13b92fb969e881e2ba9cb6d7e5abba33fc407748 in block 72083659",
       "genlayer": [],
       "base": [
         {
-          "call": "validationRequest(0x7b43bdf73ccfd37c78f47bf17355a4e67d6ebccc, 2626, data:…, 0xbc0914e6d97443af84d461563b0248076d9fb8f7539faeaf9b258db5c7405d90)",
-          "tx": "0xb24786df47b2f4ba9b0ed1c232e60b05ce04260ff3c32e3dac9adec7822d07c8",
-          "block": 71748702
+          "call": "validationRequest(0x544da507be6114d788ecab492ca6c4e3d13a5973, 2626, data:…, 0x8e8a86ad5e82d13d9bb923ef13b92fb969e881e2ba9cb6d7e5abba33fc407748)",
+          "tx": "0xf5e8365f760bcc560136e87f2d5ac15297922980bbe53dad954fdef1505a1fef",
+          "block": 72083659
         }
       ]
     },
     {
       "name": "CardCheck checks Tally v2",
-      "at": "2026-12-14T18:06:59.049Z",
+      "at": "2026-12-15T12:43:36.357Z",
       "note": "85/100: 3 of 3 endpoints answer; the live skills and tools deliver part of what the file advertises",
       "genlayer": [
         {
           "who": "scout",
-          "call": "check(\"0xbc0914e6d97443af84d461563b0248076d9fb8f7539faeaf9b258db5c, 71748702)",
+          "call": "check(\"0x8e8a86ad5e82d13d9bb923ef13b92fb969e881e2ba9cb6d7e5abba33f, 72083659)",
           "value": "0",
-          "hash": "0x1ed1f0dc60d606bef5769743e10cdbae7c7b1abc47b41c537e96282974a57df1",
+          "hash": "0x8a19884d12eaeaf1e1a159c84ae9639c4c33eade0ae2d6caf76327e2a9432188",
           "status": "ACCEPTED",
           "exec": "SUCCESS",
-          "returned": "{\"seq\": 4, \"kind\": \"CHECK\", \"request_hash\": \"0xbc0914e6d97443af84d461563b0248076d9fb8f7539faeaf9b258db5c7405d90\", \"agent_id\": 2626, \"response\": 85, \"response_uri\": \"data:application/json;base64,eyJhZ2VudElkIjoyNjI2LCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNGFhNjNjNTcwYzU3MGViZjE1Mzc2YzBkYjE5OTkxOGJmZTlmYiIsImNoZWNrZWRBdCI6IjIwMjYtMTItMTRUMTg6MDY6NTBaIiwicmVhZGluZyI6eyJhbnN3ZXIiOiJQQVJUTFkiLCJkb21haW5zIjpbeyJjbGFpbXNfYWdlbnQiOnRydWUsImhvc3QiOiJjYXJkY2hlY2stYWdlbnRzLWJhcnMyNi52ZXJjZWwuYXBwIiwiaG93Ijoic2VydmVzIHRoZSByZWdpc3RyYXRpb24gZmlsZSJ9XSwiZW5kcG9pbnRzIjpbeyJlbmRwb2ludCI6Imh0dHBzOi8vY2FyZGNoZWNrLWFnZW50cy1iYXJzMjYudmVyY2VsLmFwcC90YWxseS8iLCJpdGVtcyI6W10sImtpbmQiOiJ3ZWIiLCJsaXZlIjp0cnVlfSx7ImVuZHBvaW50IjoiaHR0cHM6Ly9jYXJkY2hlY2stYWdlbnRzLWJhcnMyNi52ZXJjZWwuYXBwL3RhbGx5L2FnZW50LWNhcmQuanNvbiIsIml0ZW1zIjpbImNvbnZlcnRfbGVuZ3RoOiBDb252ZXJ0IGxlbmd0aHM6IG0sIGttLCBjbSwgbW0sIG1pLCBmdCwgaW4sIHlkIiwiY29udmVydF93ZWlnaHQ6IENvbnZlcnQgd2VpZ2h0czoga2csIGcsIGxiLCBveiIsImNvbnZlcnRfdGVtcGVyYXR1cmU6IENvbnZlcnQgdGVtcGVyYXR1cmVzOiBDZWxzaXVzLCBGYWhyZW5oZWl0LCBLZWx2aW4iXSwia2luZCI6ImEyYSIsImxpdmUiOnRydWV9LHsiZW5kcG9pbnQiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYXBpL21jcC90YWxseSIsIml0ZW1zIjpbImNvbnZlcnRfbGVuZ3RoOiBDb252ZXJ0IGEgbGVuZ3RoIGJldHdlZW4gbWV0cmljIGFuZCBpbXBlcmlhbCB1bml0cyAobSwga20sIGNtLCBtbSwgbWksIGZ0LCBpbiwgeWQpIiwiY29udmVydF93ZWlnaHQ6IENvbnZlcnQgYSB3ZWlnaHQgYmV0d2VlbiBtZXRyaWMgYW5kIGltcGVyaWFsIHVuaXRzIChrZywgZywgbGIsIG96KSIsImNvbnZlcnRfdGVtcGVyYXR1cmU6IENvbnZlcnQgYSB0ZW1wZXJhdHVyZSBiZXR3ZWVuIENlbHNpdXMsIEZhaHJlbmhlaXQgYW5kIEtlbHZpbiJdLCJraW5kIjoibWNwIiwibGl2ZSI6dHJ1ZX1dLCJzdGF0ZSI6Im9rIn0sInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL3RhbGx5LXYyLmpzb24iLCJyZWdpc3RyYXRpb25GaWxlSGFzaCI6IjB4NjcxZjVjYmRjZjFlN2U2ZjlhZTUzODExMWU4YzFlZWU2N2EzNTdjZWM3ZjZkZTcyMjIzYWY5YTMzMjQ5MzIxOCIsInJlcXVlc3RCbG9jayI6NzE3NDg3MDIsInJlcXVlc3RIYXNoIjoiMHhiYzA5MTRlNmQ5NzQ0M2FmODRkNDYxNTYzYjAyNDgwNzZkOWZiOGY3NTM5ZmFlYWY5YjI1OGRiNWM3NDA1ZDkwIiwicmVzcG9uc2UiOjg1LCJ0YWciOiJjYXJkY2hlY2stdjEiLCJ0eXBlIjoiY2FyZGNoZWNrLXJlc3BvbnNlLXYxIiwidmFsaWRhdG9yIjoiR2VuTGF5ZXIgQ2FyZENoZWNrICh2YWxpZGF0b3JzIGFncmVlZCBvbiB0aGUgd2hvbGUgcmVhZGluZykiLCJ3aHkiOiIzIG9mIDMgZW5kcG9pbnRzIGFuc3dlcjsgdGhlIGxpdmUgc2tpbGxzIGFuZCB0b29scyBkZWxpdmVyIHBhcnQgb2Ygd2hhdCB0aGUgZmlsZSBhZHZlcnRpc2VzIn0=\", \"uri_hash\": \"0xf61db012554b0ae628574d8621462f16a61e16aba2366e80585a4768b4fc37e7\", \"response_hash\": \"0x393ff76784b99391cb6121688b886d99e1eb4b72bb32bf7e4fec328652f26d36\", \"tag\": \"cardcheck-v1\", \"why\": \"3 of 3 endpoints answer; the live skills and tools deliver part of what the file advertises\", \"at\": \"2026-12-14T18:06:50\", \"by\": \"0x6358033Ec2bf5A6e4ef563822695B85031759f57\", \"hash\": \"0x6ccdabfd8d0b8942ecd32ff655b1d9fc884d11f95b7882cae0ad5687784fbfcf\"}"
+          "returned": "{\"seq\": 4, \"kind\": \"CHECK\", \"request_hash\": \"0x8e8a86ad5e82d13d9bb923ef13b92fb969e881e2ba9cb6d7e5abba33fc407748\", \"agent_id\": 2626, \"response\": 85, \"response_uri\": \"data:application/json;base64,eyJhZ2VudElkIjoyNjI2LCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNGFhNjNjNTcwYzU3MGViZjE1Mzc2YzBkYjE5OTkxOGJmZTlmYiIsImNoZWNrZWRBdCI6IjIwMjYtMTItMTVUMTI6NDM6MjFaIiwicmVhZGluZyI6eyJhbnN3ZXIiOiJQQVJUTFkiLCJkb21haW5zIjpbeyJjbGFpbXNfYWdlbnQiOnRydWUsImhvc3QiOiJjYXJkY2hlY2stYWdlbnRzLWJhcnMyNi52ZXJjZWwuYXBwIiwiaG93Ijoic2VydmVzIHRoZSByZWdpc3RyYXRpb24gZmlsZSJ9XSwiZW5kcG9pbnRzIjpbeyJlbmRwb2ludCI6Imh0dHBzOi8vY2FyZGNoZWNrLWFnZW50cy1iYXJzMjYudmVyY2VsLmFwcC90YWxseS8iLCJpdGVtcyI6W10sImtpbmQiOiJ3ZWIiLCJsaXZlIjp0cnVlfSx7ImVuZHBvaW50IjoiaHR0cHM6Ly9jYXJkY2hlY2stYWdlbnRzLWJhcnMyNi52ZXJjZWwuYXBwL3RhbGx5L2FnZW50LWNhcmQuanNvbiIsIml0ZW1zIjpbImNvbnZlcnRfbGVuZ3RoOiBDb252ZXJ0IGxlbmd0aHM6IG0sIGttLCBjbSwgbW0sIG1pLCBmdCwgaW4sIHlkIiwiY29udmVydF93ZWlnaHQ6IENvbnZlcnQgd2VpZ2h0czoga2csIGcsIGxiLCBveiIsImNvbnZlcnRfdGVtcGVyYXR1cmU6IENvbnZlcnQgdGVtcGVyYXR1cmVzOiBDZWxzaXVzLCBGYWhyZW5oZWl0LCBLZWx2aW4iXSwia2luZCI6ImEyYSIsImxpdmUiOnRydWV9LHsiZW5kcG9pbnQiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYXBpL21jcC90YWxseSIsIml0ZW1zIjpbImNvbnZlcnRfbGVuZ3RoOiBDb252ZXJ0IGEgbGVuZ3RoIGJldHdlZW4gbWV0cmljIGFuZCBpbXBlcmlhbCB1bml0cyAobSwga20sIGNtLCBtbSwgbWksIGZ0LCBpbiwgeWQpIiwiY29udmVydF93ZWlnaHQ6IENvbnZlcnQgYSB3ZWlnaHQgYmV0d2VlbiBtZXRyaWMgYW5kIGltcGVyaWFsIHVuaXRzIChrZywgZywgbGIsIG96KSIsImNvbnZlcnRfdGVtcGVyYXR1cmU6IENvbnZlcnQgYSB0ZW1wZXJhdHVyZSBiZXR3ZWVuIENlbHNpdXMsIEZhaHJlbmhlaXQgYW5kIEtlbHZpbiJdLCJraW5kIjoibWNwIiwibGl2ZSI6dHJ1ZX1dLCJzdGF0ZSI6Im9rIn0sInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL3RhbGx5LXYyLmpzb24iLCJyZWdpc3RyYXRpb25GaWxlSGFzaCI6IjB4NjcxZjVjYmRjZjFlN2U2ZjlhZTUzODExMWU4YzFlZWU2N2EzNTdjZWM3ZjZkZTcyMjIzYWY5YTMzMjQ5MzIxOCIsInJlcXVlc3RCbG9jayI6NzIwODM2NTksInJlcXVlc3RIYXNoIjoiMHg4ZThhODZhZDVlODJkMTNkOWJiOTIzZWYxM2I5MmZiOTY5ZTg4MWUyYmE5Y2I2ZDdlNWFiYmEzM2ZjNDA3NzQ4IiwicmVzcG9uc2UiOjg1LCJ0YWciOiJjYXJkY2hlY2stdjEiLCJ0eXBlIjoiY2FyZGNoZWNrLXJlc3BvbnNlLXYxIiwidmFsaWRhdG9yIjoiR2VuTGF5ZXIgQ2FyZENoZWNrICh2YWxpZGF0b3JzIGFncmVlZCBvbiB0aGUgd2hvbGUgcmVhZGluZykiLCJ3aHkiOiIzIG9mIDMgZW5kcG9pbnRzIGFuc3dlcjsgdGhlIGxpdmUgc2tpbGxzIGFuZCB0b29scyBkZWxpdmVyIHBhcnQgb2Ygd2hhdCB0aGUgZmlsZSBhZHZlcnRpc2VzIn0=\", \"uri_hash\": \"0x6ec43699c0ea4d51846ab4ac0d1df549f2c610b27fc77ac8aea3faa71d0e8c96\", \"response_hash\": \"0x66eb9fd60674b445db14fa8989d2f14bde6b9a2ea404cc1952603d6a1f3e6b2d\", \"tag\": \"cardcheck-v1\", \"why\": \"3 of 3 endpoints answer; the live skills and tools deliver part of what the file advertises\", \"at\": \"2026-12-15T12:43:21\", \"by\": \"0x6358033Ec2bf5A6e4ef563822695B85031759f57\", \"hash\": \"0xa09405cadeb9a2af4a47670928f8e01a4fa0bd99d05d7674be94a5dc30cd1470\"}"
         }
       ],
       "base": []
     },
     {
-      "name": "Relayer writes the recheck and the new score",
-      "at": "2026-12-14T18:07:04.884Z",
+      "name": "The vetoed number is queued again with CardCheck's recheck; the new order is queued",
+      "at": "2026-12-15T12:43:44.272Z",
+      "note": "order 3 queued (0), same hash: true; order 4 queued (85), same hash: true",
+      "genlayer": [],
+      "base": [
+        {
+          "call": "queue(3) RECHECK agent 2626 -> 0, signed by attestors 1 + 2",
+          "tx": "0x07e05e9be15c0655031c86d0baddd68475fa19da1a6a8da2e660d69a928a802b",
+          "ready_at": "2026-12-15T13:13:40.000Z",
+          "genlayer_hash": "0xd1f0b506695df01179a4f1366097d9686da421a8f2f15867cac75ab0043c7694",
+          "base_hash": "0xd1f0b506695df01179a4f1366097d9686da421a8f2f15867cac75ab0043c7694",
+          "same": true
+        },
+        {
+          "call": "queue(4) CHECK agent 2626 -> 85, signed by attestors 1 + 2",
+          "tx": "0x619f97f09375ddb83656325db0a1327b5f6a130ae63121bfd777c594b4256ecf",
+          "ready_at": "2026-12-15T13:13:43.000Z",
+          "genlayer_hash": "0xa09405cadeb9a2af4a47670928f8e01a4fa0bd99d05d7674be94a5dc30cd1470",
+          "base_hash": "0xa09405cadeb9a2af4a47670928f8e01a4fa0bd99d05d7674be94a5dc30cd1470",
+          "same": true
+        }
+      ]
+    },
+    {
+      "name": "After the delay the recheck and the new score are settled",
+      "at": "2026-12-15T13:13:55.379Z",
       "note": {
-        "relayed": 2,
+        "settled": [
+          "3: applied",
+          "4: applied"
+        ],
         "status": {
           "tally": {
             "response": 0,
             "tag": "cardcheck-v1",
-            "lastUpdate": 1797271621
+            "lastUpdate": 1797340432
           },
           "concierge": {
             "response": 0,
             "tag": "cardcheck-v1",
-            "lastUpdate": 1797271018
+            "lastUpdate": 1797338578
           },
           "polyglot": {
             "response": 70,
             "tag": "cardcheck-v1",
-            "lastUpdate": 1797271019
+            "lastUpdate": 1797338580
           },
           "tally-v2": {
             "response": 85,
             "tag": "cardcheck-v1",
-            "lastUpdate": 1797271622
+            "lastUpdate": 1797340433
           }
         },
         "summary": {
@@ -325,18 +426,14 @@
       "genlayer": [],
       "base": [
         {
-          "call": "applyOrder(3) RECHECK agent 2626 -> 0",
-          "tx": "0xb302b9c54439eec899df1b22a5441dbc241cff15a4e9fccd0074c1f11a773198",
-          "genlayer_hash": "0xa426cf8d987228260f8b07b34244881390a9ca950442e88542b933e1c770d4f8",
-          "base_hash": "0xa426cf8d987228260f8b07b34244881390a9ca950442e88542b933e1c770d4f8",
-          "same": true
+          "call": "settle(3) RECHECK agent 2626 -> 0",
+          "tx": "0xb95e199d4b3cd9b186a4b7a0bd1940b3e8243fad1930af3bac684b0048ab0312",
+          "state": "applied"
         },
         {
-          "call": "applyOrder(4) CHECK agent 2626 -> 85",
-          "tx": "0xa035708086912d9e95ff91998b54f981e4e5c48af4dcc8e3a12b37d05f53e38c",
-          "genlayer_hash": "0x6ccdabfd8d0b8942ecd32ff655b1d9fc884d11f95b7882cae0ad5687784fbfcf",
-          "base_hash": "0x6ccdabfd8d0b8942ecd32ff655b1d9fc884d11f95b7882cae0ad5687784fbfcf",
-          "same": true
+          "call": "settle(4) CHECK agent 2626 -> 85",
+          "tx": "0xff8f691116d8ec30168f3f4a13288f8e9af0be889617f8943c50a768c1986b08",
+          "state": "applied"
         }
       ]
     }
@@ -352,12 +449,12 @@
         "agentId": 2626,
         "registrationFile": "https://cardcheck-agents-bars26.vercel.app/agents/tally.json",
         "registrationFileHash": "0x44967aa079ce22e4b2e56b2a68f04431e5d4c512e72427e373ce2d050c1b37a6",
-        "requestedAt": 1797270972
+        "requestedAt": 1797336707
       },
-      "request_uri": "data:application/json;base64,eyJ0eXBlIjoiY2FyZGNoZWNrLXJlcXVlc3QtdjEiLCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNEFBNjNjNTcwYzU3MGVCRjE1Mzc2YzBkQjE5OTkxOEJGZTlGYiIsImFnZW50SWQiOjI2MjYsInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL3RhbGx5Lmpzb24iLCJyZWdpc3RyYXRpb25GaWxlSGFzaCI6IjB4NDQ5NjdhYTA3OWNlMjJlNGIyZTU2YjJhNjhmMDQ0MzFlNWQ0YzUxMmU3MjQyN2UzNzNjZTJkMDUwYzFiMzdhNiIsInJlcXVlc3RlZEF0IjoxNzk3MjcwOTcyfQ==",
-      "request_hash": "0xc1d9111c63dbfffa41189b556043728bd0e9df0123980fd489c24998d2a655c5",
-      "block": 71745523,
-      "tx": "0x970df4a3b6923cf3d4ab57db162ef1774502f216725906a17e54caad238aaac2"
+      "request_uri": "data:application/json;base64,eyJ0eXBlIjoiY2FyZGNoZWNrLXJlcXVlc3QtdjEiLCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNEFBNjNjNTcwYzU3MGVCRjE1Mzc2YzBkQjE5OTkxOEJGZTlGYiIsImFnZW50SWQiOjI2MjYsInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL3RhbGx5Lmpzb24iLCJyZWdpc3RyYXRpb25GaWxlSGFzaCI6IjB4NDQ5NjdhYTA3OWNlMjJlNGIyZTU2YjJhNjhmMDQ0MzFlNWQ0YzUxMmU3MjQyN2UzNzNjZTJkMDUwYzFiMzdhNiIsInJlcXVlc3RlZEF0IjoxNzk3MzM2NzA3fQ==",
+      "request_hash": "0x3684cec9b350100bfb68b725d3f468921f7b6c45be92943d75b3deef528143ca",
+      "block": 72074197,
+      "tx": "0x1ca39069e31440a0fd6ce7f6faa6900d4fdac2a412874b54b359a3761d46373b"
     },
     "concierge": {
       "agent": "concierge",
@@ -369,12 +466,12 @@
         "agentId": 2627,
         "registrationFile": "https://cardcheck-agents-bars26.vercel.app/agents/garden-concierge.json",
         "registrationFileHash": "0x47acf96b34ad090d4602de09c6517578181938608a07af69dcb7033fb1a6333d",
-        "requestedAt": 1797270973
+        "requestedAt": 1797336709
       },
-      "request_uri": "data:application/json;base64,eyJ0eXBlIjoiY2FyZGNoZWNrLXJlcXVlc3QtdjEiLCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNEFBNjNjNTcwYzU3MGVCRjE1Mzc2YzBkQjE5OTkxOEJGZTlGYiIsImFnZW50SWQiOjI2MjcsInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL2dhcmRlbi1jb25jaWVyZ2UuanNvbiIsInJlZ2lzdHJhdGlvbkZpbGVIYXNoIjoiMHg0N2FjZjk2YjM0YWQwOTBkNDYwMmRlMDljNjUxNzU3ODE4MTkzODYwOGEwN2FmNjlkY2I3MDMzZmIxYTYzMzNkIiwicmVxdWVzdGVkQXQiOjE3OTcyNzA5NzN9",
-      "request_hash": "0x4490b4cb7828615228cfe5fc84f27dc36c2888c3b0b98df598721fdfc5dc6e18",
-      "block": 71745528,
-      "tx": "0x6990790a479c2555156d1837fb2d0d70b3c0d22cadc1b73be1293f54997a6128"
+      "request_uri": "data:application/json;base64,eyJ0eXBlIjoiY2FyZGNoZWNrLXJlcXVlc3QtdjEiLCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNEFBNjNjNTcwYzU3MGVCRjE1Mzc2YzBkQjE5OTkxOEJGZTlGYiIsImFnZW50SWQiOjI2MjcsInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL2dhcmRlbi1jb25jaWVyZ2UuanNvbiIsInJlZ2lzdHJhdGlvbkZpbGVIYXNoIjoiMHg0N2FjZjk2YjM0YWQwOTBkNDYwMmRlMDljNjUxNzU3ODE4MTkzODYwOGEwN2FmNjlkY2I3MDMzZmIxYTYzMzNkIiwicmVxdWVzdGVkQXQiOjE3OTczMzY3MDl9",
+      "request_hash": "0xef01b8654005e15f3f578f2a8e972f117d92ffea8a41dbae812c889472268850",
+      "block": 72074206,
+      "tx": "0x76dad0f3e6f2921ef70f08fd69cf99b59fc280798cbe6096ff7a3822691f3ece"
     },
     "polyglot": {
       "agent": "polyglot",
@@ -386,12 +483,12 @@
         "agentId": 2628,
         "registrationFile": "https://cardcheck-agents-bars26.vercel.app/agents/polyglot.json",
         "registrationFileHash": "0x36fa0095ad9f91da1336c3639c1eb0ea85ad25af0519e0a98bf90e92bb5f1b54",
-        "requestedAt": 1797270974
+        "requestedAt": 1797336710
       },
-      "request_uri": "data:application/json;base64,eyJ0eXBlIjoiY2FyZGNoZWNrLXJlcXVlc3QtdjEiLCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNEFBNjNjNTcwYzU3MGVCRjE1Mzc2YzBkQjE5OTkxOEJGZTlGYiIsImFnZW50SWQiOjI2MjgsInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL3BvbHlnbG90Lmpzb24iLCJyZWdpc3RyYXRpb25GaWxlSGFzaCI6IjB4MzZmYTAwOTVhZDlmOTFkYTEzMzZjMzYzOWMxZWIwZWE4NWFkMjVhZjA1MTllMGE5OGJmOTBlOTJiYjVmMWI1NCIsInJlcXVlc3RlZEF0IjoxNzk3MjcwOTc0fQ==",
-      "request_hash": "0x2a41d27b2620d0a025fdf2ca08bdfe7131ac2fd79fb4a79d1e63bd86f00159f5",
-      "block": 71745533,
-      "tx": "0xeb6dd4fb937a3b546e4bad9f336dacb29e832664e5f94758dc415ad0cd45fa5a"
+      "request_uri": "data:application/json;base64,eyJ0eXBlIjoiY2FyZGNoZWNrLXJlcXVlc3QtdjEiLCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNEFBNjNjNTcwYzU3MGVCRjE1Mzc2YzBkQjE5OTkxOEJGZTlGYiIsImFnZW50SWQiOjI2MjgsInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL3BvbHlnbG90Lmpzb24iLCJyZWdpc3RyYXRpb25GaWxlSGFzaCI6IjB4MzZmYTAwOTVhZDlmOTFkYTEzMzZjMzYzOWMxZWIwZWE4NWFkMjVhZjA1MTllMGE5OGJmOTBlOTJiYjVmMWI1NCIsInJlcXVlc3RlZEF0IjoxNzk3MzM2NzEwfQ==",
+      "request_hash": "0x6e54eed2d343f7a28562788cff8d3804381c5d15cf6a1b05f8aec37e13c5a60b",
+      "block": 72074214,
+      "tx": "0x1116893212a71d63bd0bb543f237cc0a71f16b38f2b8da26a09e79352cbd0d09"
     },
     "tally-v2": {
       "agent": "tally",
@@ -403,35 +500,40 @@
         "agentId": 2626,
         "registrationFile": "https://cardcheck-agents-bars26.vercel.app/agents/tally-v2.json",
         "registrationFileHash": "0x671f5cbdcf1e7e6f9ae538111e8c1eee67a357cec7f6de72223af9a332493218",
-        "requestedAt": 1797271608
+        "requestedAt": 1797338599
       },
-      "request_uri": "data:application/json;base64,eyJ0eXBlIjoiY2FyZGNoZWNrLXJlcXVlc3QtdjEiLCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNEFBNjNjNTcwYzU3MGVCRjE1Mzc2YzBkQjE5OTkxOEJGZTlGYiIsImFnZW50SWQiOjI2MjYsInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL3RhbGx5LXYyLmpzb24iLCJyZWdpc3RyYXRpb25GaWxlSGFzaCI6IjB4NjcxZjVjYmRjZjFlN2U2ZjlhZTUzODExMWU4YzFlZWU2N2EzNTdjZWM3ZjZkZTcyMjIzYWY5YTMzMjQ5MzIxOCIsInJlcXVlc3RlZEF0IjoxNzk3MjcxNjA4fQ==",
-      "request_hash": "0xbc0914e6d97443af84d461563b0248076d9fb8f7539faeaf9b258db5c7405d90",
-      "block": 71748702,
-      "tx": "0xb24786df47b2f4ba9b0ed1c232e60b05ce04260ff3c32e3dac9adec7822d07c8"
+      "request_uri": "data:application/json;base64,eyJ0eXBlIjoiY2FyZGNoZWNrLXJlcXVlc3QtdjEiLCJhZ2VudFJlZ2lzdHJ5IjoiZWlwMTU1Ojg0NTMyOjB4ODAwNEFBNjNjNTcwYzU3MGVCRjE1Mzc2YzBkQjE5OTkxOEJGZTlGYiIsImFnZW50SWQiOjI2MjYsInJlZ2lzdHJhdGlvbkZpbGUiOiJodHRwczovL2NhcmRjaGVjay1hZ2VudHMtYmFyczI2LnZlcmNlbC5hcHAvYWdlbnRzL3RhbGx5LXYyLmpzb24iLCJyZWdpc3RyYXRpb25GaWxlSGFzaCI6IjB4NjcxZjVjYmRjZjFlN2U2ZjlhZTUzODExMWU4YzFlZWU2N2EzNTdjZWM3ZjZkZTcyMjIzYWY5YTMzMjQ5MzIxOCIsInJlcXVlc3RlZEF0IjoxNzk3MzM4NTk5fQ==",
+      "request_hash": "0x8e8a86ad5e82d13d9bb923ef13b92fb969e881e2ba9cb6d7e5abba33fc407748",
+      "block": 72083659,
+      "tx": "0xf5e8365f760bcc560136e87f2d5ac15297922980bbe53dad954fdef1505a1fef"
     }
+  },
+  "forged": {
+    "seq": 3,
+    "response": 95,
+    "hash": "0xc989e4106531527eb10d83165517d9504813c0fed22c72653e2d5f9f837c9a69"
   },
   "registry": {
     "status": {
       "tally": {
         "response": 0,
         "tag": "cardcheck-v1",
-        "lastUpdate": 1797271621
+        "lastUpdate": 1797340432
       },
       "concierge": {
         "response": 0,
         "tag": "cardcheck-v1",
-        "lastUpdate": 1797271018
+        "lastUpdate": 1797338578
       },
       "polyglot": {
         "response": 70,
         "tag": "cardcheck-v1",
-        "lastUpdate": 1797271019
+        "lastUpdate": 1797338580
       },
       "tally-v2": {
         "response": 85,
         "tag": "cardcheck-v1",
-        "lastUpdate": 1797271622
+        "lastUpdate": 1797340433
       }
     },
     "summary": {
@@ -448,6 +550,6 @@
         "average": 70
       }
     },
-    "read_at": "2026-12-14T18:07:04.883Z"
+    "read_at": "2026-12-15T13:13:55.373Z"
   }
 }

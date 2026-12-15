@@ -29,51 +29,147 @@ interface IValidationRegistry {
 /// @title CardCheckValidator
 /// @notice The validatorAddress an ERC-8004 agent names to have CardCheck validate it. CardCheck is a GenLayer
 /// Intelligent Contract: its validators read the agent's registration file, the domains of its endpoints and what those
-/// endpoints serve, and agree on a score. Each result is an order, numbered 0, 1, 2, ... This contract applies those
-/// orders, in that order and each once, by calling the Validation Registry's validationResponse as the validator.
+/// endpoints serve, and agree on a score. Each result is an order, numbered 0, 1, 2, ..., stored on GenLayer with the
+/// sha256 of its canonical text. This contract answers in the Validation Registry only what those orders say.
 ///
-/// - Orders arrive in sequence: order n only after order n - 1, never twice, never skipped.
-/// - An order that does not fit (a request that does not name this contract, a response over 100, a registry that
-///   refuses it) is recorded as refused and the sequence moves on, so nothing can get stuck.
-/// - Every order stores sha256 of the same text CardCheck hashes (`canonical`), which commits to the keccak-256 of the
-///   responseURI as sent, so anyone can compare the two chains order by order (the CardCheck site does).
+/// Base cannot read GenLayer, so no single key is trusted to say what an order was:
+/// - Attestors. An order is queued only with signatures from `threshold` distinct attestors (2 of 3 here) over the
+///   sha256 of its canonical text. Each attestor reads the order from CardCheck on GenLayer and recomputes that hash
+///   before signing (scripts/attest.mjs). Anyone may submit a signed order and pay the gas.
+/// - Delay and veto. A queued order waits `delay` seconds. Until then any single attestor can veto it, so a forged
+///   order needs every attestor to sign or stay silent; an honest attestor that sees a queued hash CardCheck never
+///   recorded vetoes it (scripts/watch.mjs). A vetoed number can be queued again, with the order CardCheck recorded.
+/// - Settle. After the delay anyone settles the order by sending its fields again; they must hash to the queued hash.
+///   Settling answers in the Validation Registry, unless the order does not fit (a request that names another
+///   validator, a response over 100, a registry that refuses, a later order for the same request already applied):
+///   then it is recorded as refused.
 ///
-/// Trust: the relayer is a watcher. It can delay an order, but it cannot write a score CardCheck did not record without
-/// that showing as a mismatch of the two chains, and it cannot reorder, repeat or skip orders.
+/// What is left to trust: that not every attestor signs a forgery or ignores one for `delay` seconds. A vetoing
+/// attestor can delay an order, never change one. The demo's three attestor keys are held by one person; the contract
+/// enforces the threshold whoever holds them.
 contract CardCheckValidator {
+    enum State {
+        None,
+        Queued,
+        Applied,
+        Refused,
+        Vetoed
+    }
+
+    uint256 private constant HALF_N = 0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0;
+
     IValidationRegistry public immutable registry;
-    address public immutable relayer;
+    uint8 public immutable threshold;
+    uint64 public immutable delay;
+    address public immutable deployer;
+    address[] private _attestors;
+    mapping(address => uint8) public attestorIndex; // 1-based; 0: not an attestor
+
     /// @notice CardCheck's address on GenLayer Studio, for anyone comparing the two chains.
     string public gate;
+    /// @notice The next new order number this contract accepts.
     uint64 public nextSeq;
 
-    mapping(uint64 => bytes32) public orderHash;
-    mapping(uint64 => string) public refused; // order -> why it was refused ("" when applied)
+    mapping(uint64 => bytes32) public orderHash; // sha256 of the canonical text, as queued
+    mapping(uint64 => State) public state;
+    mapping(uint64 => uint64) public readyAt;
+    mapping(uint64 => string) public refused; // why a settled order was not applied
+    mapping(uint64 => string) public vetoReason;
     mapping(bytes32 => uint64) public lastSeqOf; // requestHash -> 1 + the last order applied to it (0: none)
 
+    event Queued(uint64 indexed seq, bytes32 hash, uint64 readyAt, uint256 signers);
+    event Vetoed(uint64 indexed seq, address indexed by, bytes32 hash, string reason);
     event Applied(uint64 indexed seq, bytes32 indexed requestHash, uint8 response, bytes32 responseHash, bytes32 hash);
     event Refused(uint64 indexed seq, bytes32 indexed requestHash, string why, bytes32 hash);
 
-    error NotRelayer();
-    error OutOfOrder(uint64 expected);
+    error BadConfig();
+    error NotDeployer();
     error GateAlreadySet();
+    error NotAttestor();
+    error OutOfOrder(uint64 expected);
+    error BadSignature();
+    error UnknownSigner(address signer);
+    error DuplicateSigner(address signer);
+    error NotEnoughSignatures(uint256 have, uint256 need);
+    error NotQueued();
+    error TooEarly(uint64 readyAt);
+    error TooLate();
+    error NotTheQueuedOrder();
 
-    constructor(IValidationRegistry registry_, address relayer_, string memory gate_) {
+    constructor(
+        IValidationRegistry registry_,
+        address[] memory attestors_,
+        uint8 threshold_,
+        uint64 delay_,
+        string memory gate_
+    ) {
+        uint256 n = attestors_.length;
+        if (n == 0 || n > 16 || threshold_ < 2 || threshold_ > n || 2 * uint256(threshold_) <= n) revert BadConfig();
+        for (uint256 i = 0; i < n; i++) {
+            address a = attestors_[i];
+            if (a == address(0) || attestorIndex[a] != 0) revert BadConfig();
+            attestorIndex[a] = uint8(i + 1);
+            _attestors.push(a);
+        }
         registry = registry_;
-        relayer = relayer_;
+        threshold = threshold_;
+        delay = delay_;
+        deployer = msg.sender;
         gate = gate_;
+    }
+
+    function attestors() external view returns (address[] memory) {
+        return _attestors;
     }
 
     /// @notice Names CardCheck once, when this contract was deployed before it (each needs the other's address).
     function setGate(string calldata gate_) external {
-        if (msg.sender != relayer) revert NotRelayer();
+        if (msg.sender != deployer) revert NotDeployer();
         if (bytes(gate).length != 0) revert GateAlreadySet();
         gate = gate_;
     }
 
-    /// @notice Applies CardCheck's order `seq`: answers the request in the Validation Registry. Only the relayer; only
-    /// the next order.
-    function applyOrder(
+    /// @notice What an attestor signs for an order hash (EIP-191 personal_sign of this 32-byte value).
+    function attestation(bytes32 hash) public view returns (bytes32) {
+        return keccak256(abi.encode("CardCheck order", block.chainid, address(this), hash));
+    }
+
+    /// @notice Queues CardCheck's order `seq` with `threshold` attestor signatures over its hash. `seq` is the next
+    /// number, or a vetoed one queued again. Anyone may call.
+    function queue(
+        uint64 seq,
+        bytes32 requestHash,
+        uint8 response,
+        string calldata responseURI,
+        bytes32 responseHash,
+        string calldata tag,
+        bytes[] calldata signatures
+    ) external returns (bytes32 h) {
+        if (seq == nextSeq) nextSeq = seq + 1;
+        else if (seq > nextSeq || state[seq] != State.Vetoed) revert OutOfOrder(nextSeq);
+        h = sha256(bytes(canonical(seq, requestHash, response, keccak256(bytes(responseURI)), responseHash, tag)));
+        uint256 signers = _verify(h, signatures);
+        uint64 at = uint64(block.timestamp) + delay;
+        orderHash[seq] = h;
+        state[seq] = State.Queued;
+        readyAt[seq] = at;
+        emit Queued(seq, h, at, signers);
+    }
+
+    /// @notice Any one attestor stops a queued order before its delay ends (say why: e.g. "CardCheck recorded another
+    /// hash for this order").
+    function veto(uint64 seq, string calldata reason) external {
+        if (attestorIndex[msg.sender] == 0) revert NotAttestor();
+        if (state[seq] != State.Queued) revert NotQueued();
+        if (block.timestamp >= readyAt[seq]) revert TooLate();
+        state[seq] = State.Vetoed;
+        vetoReason[seq] = reason;
+        emit Vetoed(seq, msg.sender, orderHash[seq], reason);
+    }
+
+    /// @notice After the delay, anyone settles a queued order by sending its fields again: answers the request in the
+    /// Validation Registry, or records why not.
+    function settle(
         uint64 seq,
         bytes32 requestHash,
         uint8 response,
@@ -81,26 +177,56 @@ contract CardCheckValidator {
         bytes32 responseHash,
         string calldata tag
     ) external returns (bool applied) {
-        if (msg.sender != relayer) revert NotRelayer();
-        if (seq != nextSeq) revert OutOfOrder(nextSeq);
-        nextSeq = seq + 1;
+        if (state[seq] != State.Queued) revert NotQueued();
+        if (block.timestamp < readyAt[seq]) revert TooEarly(readyAt[seq]);
         bytes32 h = sha256(bytes(canonical(seq, requestHash, response, keccak256(bytes(responseURI)), responseHash, tag)));
-        orderHash[seq] = h;
-        string memory why = bytes(tag).length > 32 ? "tag over 32 bytes" : _check(requestHash, response);
+        if (h != orderHash[seq]) revert NotTheQueuedOrder();
+        string memory why = bytes(tag).length > 32
+            ? "tag over 32 bytes"
+            : lastSeqOf[requestHash] > seq ? "a later order for this request was applied first" : _check(requestHash, response);
         if (bytes(why).length == 0) {
-            try registry.validationResponse(requestHash, response, responseURI, responseHash, tagWord(tag)) {}
-            catch {
+            // State first: the registry is called with this order already settled.
+            uint64 before = lastSeqOf[requestHash];
+            state[seq] = State.Applied;
+            lastSeqOf[requestHash] = seq + 1;
+            try registry.validationResponse(requestHash, response, responseURI, responseHash, tagWord(tag)) {
+                emit Applied(seq, requestHash, response, responseHash, h);
+                return true;
+            } catch {
+                lastSeqOf[requestHash] = before;
                 why = "the Validation Registry refused the response";
             }
         }
-        if (bytes(why).length > 0) {
-            refused[seq] = why;
-            emit Refused(seq, requestHash, why, h);
-            return false;
+        state[seq] = State.Refused;
+        refused[seq] = why;
+        emit Refused(seq, requestHash, why, h);
+        return false;
+    }
+
+    function _verify(bytes32 h, bytes[] calldata signatures) internal view returns (uint256 seen) {
+        bytes32 digest = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", attestation(h)));
+        uint256 count;
+        for (uint256 i = 0; i < signatures.length; i++) {
+            address signer = _recover(digest, signatures[i]);
+            uint8 idx = attestorIndex[signer];
+            if (idx == 0) revert UnknownSigner(signer);
+            uint256 bit = 1 << idx;
+            if (seen & bit != 0) revert DuplicateSigner(signer);
+            seen |= bit;
+            count++;
         }
-        lastSeqOf[requestHash] = seq + 1;
-        emit Applied(seq, requestHash, response, responseHash, h);
-        return true;
+        if (count < threshold) revert NotEnoughSignatures(count, threshold);
+    }
+
+    function _recover(bytes32 digest, bytes calldata sig) internal pure returns (address signer) {
+        if (sig.length != 65) revert BadSignature();
+        bytes32 r = bytes32(sig[0:32]);
+        bytes32 s = bytes32(sig[32:64]);
+        uint8 v = uint8(sig[64]);
+        if (v < 27) v += 27;
+        if ((v != 27 && v != 28) || uint256(s) > HALF_N) revert BadSignature();
+        signer = ecrecover(digest, v, r, s);
+        if (signer == address(0)) revert BadSignature();
     }
 
     function _check(bytes32 requestHash, uint8 response) internal view returns (string memory) {

@@ -2,12 +2,7 @@
   "chain": "Base Sepolia (84532)",
   "identity_registry": "0x8004AA63c570c570eBF15376c0dB199918BFe9Fb",
   "validation_registry": "0x8004C269D0A5647E51E121FeB226200ECE932d55",
-  "validator": "0x7b43bdf73ccfd37c78f47bf17355a4e67d6ebccc",
-  "validator_tx": "0x95e4db48e5ce7d52e10f13feeff741a5d460cd86bd6900f24c678a319c99703f",
-  "relayer": "0x7f34aACED2bCD095262FdC6B198ACeD6Ffcc74c0",
-  "card_check": "0x9008e4A8f74CEF1A5678751471952c01378D607B",
-  "card_check_tx": "0x01a5db868b95a16e518f5c4f96b158099f050a3a5006a4f8286a20fb219f9354",
-  "set_gate_tx": "0x345cd6ded835941b49e19e4672e9a1dea8e2d502bd58f35c09b67812153165e5",
+  "validator_tx": "0x3654b69a5b8720d446ec4f20d753a4fd24207766388c8b5dc2f27ea656d69d47",
   "agents": {
     "tally": {
       "id": 2626,
@@ -27,6 +22,23 @@
       "validator": "0x817066732b036112bddc6d241594d9b032c441fb",
       "card_check": "0xAf8C6f8509E74D68781Fd7295c0BB8aF96faD812",
       "why": "string tag; the deployed Validation Registry takes a bytes32 tag"
+    },
+    {
+      "validator": "0x7b43bdf73ccfd37c78f47bf17355a4e67d6ebccc",
+      "card_check": "0x9008e4A8f74CEF1A5678751471952c01378D607B",
+      "why": "single relayer key (v1)"
     }
-  ]
+  ],
+  "attestors": [
+    "0x99c95a9302d7B2574138c20e18056f16724306b0",
+    "0x2ec65bFFcc3157dF1FF3176cb72e30C389e8BEA2",
+    "0x787c9AC6809462aE8cDf9A06ba250100Ab2B42Eb"
+  ],
+  "threshold": 2,
+  "delay_seconds": 1800,
+  "submitter": "0x7f34aACED2bCD095262FdC6B198ACeD6Ffcc74c0",
+  "validator": "0x544da507be6114d788ecab492ca6c4e3d13a5973",
+  "card_check": "0x9a42059F4e259E05c603cF25bF216EbC69dB8df2",
+  "gate_tx": "0x795dfd409b7b022c2d8cc3e3ffcebfb00eb6434fba6a9b912efb33545493f799",
+  "card_check_tx": "0x4ad315cddabc112b5b5c57060858585ba66ecb6c7a9a63a08be7e49f86bf226e"
 }

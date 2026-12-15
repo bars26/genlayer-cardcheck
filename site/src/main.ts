@@ -1,6 +1,6 @@
 import "./style.css";
 import type { Hex } from "viem";
-import { agentOnBase, baseOrder, checksForAgent, listChecks, listOrders, nextSeq, requestInTx, stats, statusOnBase, getCheck, type Check } from "./chain";
+import { agentOnBase, checksForAgent, getOrder, listChecks, listOrders, nextSeq, requestInTx, standing, stats, getCheck, type Check } from "./chain";
 import { BASESCAN, CARD_CHECK, IDENTITY, IPFS_GATEWAY, STUDIO_EXPLORER, VALIDATION, VALIDATOR } from "./config";
 import { askValidation, check, connect, pointAtSandbox, recheck, registerAgent, relay } from "./wallet";
 
@@ -13,7 +13,7 @@ const glAddr = (a: string) => link(`${STUDIO_EXPLORER}/address/${a}`, short(a, 4
 const glTx = (h: string) => link(`${STUDIO_EXPLORER}/tx/${h}`, short(h));
 const baseTx = (h: string) => link(`${BASESCAN}/tx/${h}`, short(h));
 const fileHref = (u: string) => (u.startsWith("ipfs://") ? IPFS_GATEWAY + u.slice(7) : u);
-const pill = (text: string, kind: "ok" | "bad" | "wait") => `<span class="pill ${kind}">${esc(text)}</span>`;
+const pill = (text: string, kind: "ok" | "bad" | "wait" | "mid") => `<span class="pill ${kind}">${esc(text)}</span>`;
 const tone = (n: number) => (n >= 90 ? "ok" : n >= 50 ? "mid" : "bad");
 const when = (iso: string) => (iso ? iso.replace("T", " ").slice(0, 16) + " UTC" : "-");
 
@@ -35,9 +35,9 @@ function readingHtml(c: Check) {
 }
 
 async function checkHtml(c: Check) {
-  const onBase = await statusOnBase(c.request_hash);
-  const landed = onBase && onBase.validator === VALIDATOR.toLowerCase() && onBase.tagged && onBase.responseHash.toLowerCase() === c.response_hash.toLowerCase();
-  const baseState = !onBase ? pill("no such request", "wait") : landed ? pill(`${onBase.response} in the Validation Registry`, "ok") : pill("not relayed yet", "wait");
+  const o = await getOrder(c.last_seq).catch(() => null);
+  const st = o ? await standing(o) : { kind: "wait" as const, text: "no order on GenLayer" };
+  const baseState = pill(`order #${c.last_seq}: ${st.text}`, st.kind);
   return `<div class="check">
     <div class="head"><div class="score ${tone(c.response)}">${c.response}</div>
       <div><b>${esc(c.name || `agent #${c.agent_id}`)}</b> · agent #${c.agent_id}<br /><span class="why">${esc(c.why)}</span></div></div>
@@ -87,10 +87,8 @@ async function book() {
       b.onclick = () => { ($("#agent-in") as HTMLInputElement).value = b.dataset.agentRow!; lookup(b.dataset.agentRow!); location.hash = "#agent"; };
     const [feed, next] = await Promise.all([listOrders(Math.max(0, s.orders - 25)), nextSeq()]);
     const rows = await Promise.all([...feed.orders].reverse().map(async (o) => {
-      const b = o.seq < next ? await baseOrder(o.seq) : null;
-      const onBase = !b ? pill("waiting for the relayer", "wait")
-        : b.refused ? pill(`refused: ${b.refused}`, "bad")
-        : b.hash.toLowerCase() === o.hash.toLowerCase() ? pill("same sha256 · applied", "ok") : pill("DIFFERENT sha256", "bad");
+      const st = await standing(o, next);
+      const onBase = pill(st.text, st.kind);
       return `<tr><td>${o.seq}</td><td>${esc(o.kind)}</td><td>#${o.agent_id}</td><td>${o.response}</td><td class="mono">${esc(short(o.hash, 8))}</td><td>${onBase}</td></tr>`;
     }));
     $("#orders").innerHTML = rows.join("") || `<tr><td colspan="6" class="muted">none yet</td></tr>`;
@@ -158,19 +156,30 @@ btn("#b-ask").onclick = () => run(btn("#b-ask"), async () => {
 
 async function afterCheck(requestHash: string, tx: string, out: any) {
   const c = await getCheck(requestHash);
-  status(`GenLayer: ${glTx(tx)} · score <b>${out?.response ?? c?.response}</b>. Asking the relayer to write it on Base…`);
+  status(`GenLayer: ${glTx(tx)} · score <b>${out?.response ?? c?.response}</b>. Asking two attestors to sign it and queue it on Base…`);
   btn("#b-relay").disabled = false;
   await relayAndShow(requestHash);
 }
 
+/** Asks /api/relay to queue new orders (two attestor signatures) and settle ready ones, then shows where this one stands. */
 async function relayAndShow(requestHash: string) {
   const r = await relay().catch((e) => ({ error: String(e) }));
-  const applied = (r?.done || []).filter((d: any) => d.tx).map((d: any) => `#${d.seq} ${baseTx(d.tx)}`).join(", ");
-  const s = await statusOnBase(requestHash);
+  const txs = (r?.done || []).filter((d: any) => d.tx).map((d: any) => `${d.step} #${d.seq} ${baseTx(d.tx)}`).join(", ");
   const c = await getCheck(requestHash);
-  const landed = s && c && s.responseHash.toLowerCase() === c.response_hash.toLowerCase();
-  done(5, landed ? `The Validation Registry now holds <b>${s!.response}</b> for this request${applied ? ` (relayed ${applied})` : ""}.` : undefined);
-  status(landed ? `On Base: ${s!.response}/100 in the Validation Registry.${applied ? ` Relayed ${applied}.` : ""}` : `Not on Base yet${r?.error ? ` (${esc(r.error)})` : ""}; press Relay now in a moment.`);
+  const o = c ? await getOrder(c.last_seq) : null;
+  const st = o ? await standing(o) : null;
+  if (st && (st.kind === "ok" || st.kind === "mid")) {
+    done(5); done(6, `The Validation Registry holds <b>${o!.response}</b> for this request, the score GenLayer recorded.`);
+    btn("#b-settle").disabled = true;
+    status(`On Base: ${esc(st.text)}.${txs ? ` ${txs}` : ""}`);
+  } else if (st && st.b && st.b.state === "queued" && st.kind === "wait") {
+    const at = new Date(st.b.readyAt * 1000);
+    done(5, `Order #${o!.seq} queued with two attestor signatures; same sha256 as GenLayer. Any attestor can veto it until ${at.toISOString().slice(11, 16)} UTC.`);
+    btn("#b-settle").disabled = false;
+    status(`Queued on Base${txs ? ` (${txs})` : ""}. After ${at.toLocaleTimeString()} press Settle to write it into the Validation Registry.`);
+  } else {
+    status(st ? `Order #${o!.seq}: ${esc(st.text)}${r?.error ? ` (${esc(r.error)})` : ""}` : `Not on Base yet${r?.error ? ` (${esc(r.error)})` : ""}; press Queue now in a moment.`, st?.kind === "bad");
+  }
   if (c) { ($("#agent-in") as HTMLInputElement).value = String(c.agent_id); lookup(String(c.agent_id)); }
   book();
 }
@@ -182,10 +191,12 @@ btn("#b-check").onclick = () => run(btn("#b-check"), async () => {
   await afterCheck(pending.requestHash, r.hash, r.out);
 });
 
-btn("#b-relay").onclick = () => run(btn("#b-relay"), async () => {
+const relayClick = (b: HTMLButtonElement) => () => run(b, async () => {
   if (pending) await relayAndShow(pending.requestHash);
-  else { const r = await relay(); status(`Relayer: ${esc(JSON.stringify(r).slice(0, 200))}`); book(); }
+  else { const r = await relay(); status(`Base: ${esc(JSON.stringify(r).slice(0, 200))}`); book(); }
 });
+btn("#b-relay").onclick = relayClick(btn("#b-relay"));
+btn("#b-settle").onclick = relayClick(btn("#b-settle"));
 
 $("#tx-form").addEventListener("submit", (e) => {
   e.preventDefault();

@@ -71,26 +71,70 @@ contract MiniValidationRegistry is IValidationRegistry {
     }
 }
 
-contract CardCheckValidatorTest is Test {
+/// @dev Shared setup: three attestors, two must sign, one hour of delay.
+abstract contract Base is Test {
     MiniValidationRegistry reg;
     CardCheckValidator v;
-    address relayer = address(0xBEEF);
+    uint256[3] pk = [uint256(0xA11CE), uint256(0xB0B), uint256(0xCA401)];
+    address[3] att;
+    uint64 constant DELAY = 3600;
     bytes32 constant REQ = bytes32(uint256(0xabababababababababababababababababababababababababababababababab));
     bytes32 constant RESP = bytes32(uint256(0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd));
     string constant URI = "data:application/json;base64,eyJhIjoxfQ==";
     string constant TAG = "cardcheck-v1";
 
-    function setUp() public {
+    function setUp() public virtual {
         reg = new MiniValidationRegistry();
-        v = new CardCheckValidator(reg, relayer, "");
+        address[] memory a = new address[](3);
+        for (uint256 i = 0; i < 3; i++) {
+            att[i] = vm.addr(pk[i]);
+            a[i] = att[i];
+        }
+        v = new CardCheckValidator(reg, a, 2, DELAY, "");
         reg.open(address(v), 56, REQ);
     }
 
-    function _apply(uint64 seq, bytes32 req, uint8 response) internal returns (bool) {
-        vm.prank(relayer);
-        return v.applyOrder(seq, req, response, URI, RESP, TAG);
+    function _hash(uint64 seq, bytes32 req, uint8 response, string memory uri, string memory tag)
+        internal
+        view
+        returns (bytes32)
+    {
+        return sha256(bytes(v.canonical(seq, req, response, keccak256(bytes(uri)), RESP, tag)));
     }
 
+    function _sig(uint256 key, bytes32 h) internal view returns (bytes memory) {
+        bytes32 d = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", v.attestation(h)));
+        (uint8 vv, bytes32 r, bytes32 s) = vm.sign(key, d);
+        return abi.encodePacked(r, s, vv);
+    }
+
+    function _sigs(uint256 k1, uint256 k2, bytes32 h) internal view returns (bytes[] memory s) {
+        s = new bytes[](2);
+        s[0] = _sig(k1, h);
+        s[1] = _sig(k2, h);
+    }
+
+    function _queue(uint64 seq, bytes32 req, uint8 response, string memory uri, string memory tag) internal {
+        bytes[] memory sigs = _sigs(pk[0], pk[1], _hash(seq, req, response, uri, tag));
+        v.queue(seq, req, response, uri, RESP, tag, sigs);
+    }
+
+    function _settle(uint64 seq, bytes32 req, uint8 response, string memory uri, string memory tag)
+        internal
+        returns (bool)
+    {
+        return v.settle(seq, req, response, uri, RESP, tag);
+    }
+
+    /// Queue with two attestors, wait out the delay, settle.
+    function _land(uint64 seq, bytes32 req, uint8 response) internal returns (bool) {
+        _queue(seq, req, response, URI, TAG);
+        vm.warp(block.timestamp + DELAY);
+        return _settle(seq, req, response, URI, TAG);
+    }
+}
+
+contract CardCheckValidatorTest is Base {
     function test_canonicalMatchesCardCheck() public view {
         // The same inputs as tests/direct/test_card_check.py::test_order_hash_vector.
         bytes32 uriHash = keccak256(bytes(URI));
@@ -105,95 +149,249 @@ contract CardCheckValidatorTest is Test {
         );
     }
 
-    function test_appliesAResponseToTheRegistry() public {
-        assertTrue(_apply(0, REQ, 85));
-        (address validator, uint256 agentId, uint8 response, bytes32 rh, bytes32 tag,) =
-            reg.getValidationStatus(REQ);
+    function test_config() public view {
+        assertEq(v.threshold(), 2);
+        assertEq(v.delay(), DELAY);
+        address[] memory a = v.attestors();
+        assertEq(a.length, 3);
+        assertEq(a[2], att[2]);
+        assertEq(v.attestorIndex(att[1]), 2);
+        assertEq(v.attestorIndex(address(this)), 0);
+    }
+
+    function test_badConfigsAreRefused() public {
+        address[] memory a = new address[](3);
+        a[0] = att[0];
+        a[1] = att[1];
+        a[2] = att[2];
+        vm.expectRevert(CardCheckValidator.BadConfig.selector);
+        new CardCheckValidator(reg, a, 1, DELAY, ""); // one key alone
+        vm.expectRevert(CardCheckValidator.BadConfig.selector);
+        new CardCheckValidator(reg, a, 4, DELAY, "");
+        address[] memory four = new address[](4);
+        for (uint256 i = 0; i < 3; i++) four[i] = a[i];
+        four[3] = address(0xD);
+        vm.expectRevert(CardCheckValidator.BadConfig.selector);
+        new CardCheckValidator(reg, four, 2, DELAY, ""); // 2 of 4 is not a majority
+        a[2] = a[0];
+        vm.expectRevert(CardCheckValidator.BadConfig.selector);
+        new CardCheckValidator(reg, a, 2, DELAY, ""); // the same key twice
+    }
+
+    function test_queuedThenSettledAnswersTheRegistry() public {
+        bytes32 h = _hash(0, REQ, 85, URI, TAG);
+        _queue(0, REQ, 85, URI, TAG);
+        assertEq(uint8(v.state(0)), uint8(CardCheckValidator.State.Queued));
+        assertEq(v.orderHash(0), h);
+        assertEq(v.readyAt(0), block.timestamp + DELAY);
+        assertEq(v.nextSeq(), 1);
+        (,, uint8 before,,, uint256 lastUpdate) = reg.getValidationStatus(REQ);
+        assertEq(lastUpdate, 0); // nothing in the registry while queued
+        assertEq(before, 0);
+
+        vm.expectRevert(abi.encodeWithSelector(CardCheckValidator.TooEarly.selector, uint64(block.timestamp + DELAY)));
+        _settle(0, REQ, 85, URI, TAG);
+
+        vm.warp(block.timestamp + DELAY);
+        vm.prank(address(0x5E77)); // anyone settles
+        assertTrue(v.settle(0, REQ, 85, URI, RESP, TAG));
+        (address validator, uint256 agentId, uint8 response, bytes32 rh, bytes32 tag,) = reg.getValidationStatus(REQ);
         assertEq(validator, address(v));
         assertEq(agentId, 56);
         assertEq(response, 85);
         assertEq(rh, RESP);
         assertEq(tag, bytes32("cardcheck-v1"));
-        assertEq(v.tagWord(TAG), bytes32("cardcheck-v1"));
-        assertEq(v.nextSeq(), 1);
+        assertEq(uint8(v.state(0)), uint8(CardCheckValidator.State.Applied));
         assertEq(v.lastSeqOf(REQ), 1);
-        assertEq(v.orderHash(0), sha256(bytes(v.canonical(0, REQ, 85, keccak256(bytes(URI)), RESP, TAG))));
-        assertEq(bytes(v.refused(0)).length, 0);
+    }
+
+    function test_settleNeedsTheQueuedFields() public {
+        _queue(0, REQ, 85, URI, TAG);
+        vm.warp(block.timestamp + DELAY);
+        vm.expectRevert(CardCheckValidator.NotTheQueuedOrder.selector);
+        _settle(0, REQ, 90, URI, TAG);
+        assertTrue(_settle(0, REQ, 85, URI, TAG));
+        vm.expectRevert(CardCheckValidator.NotQueued.selector);
+        _settle(0, REQ, 85, URI, TAG); // once
+    }
+
+    function test_ordersAreNumberedInSequence() public {
+        bytes[] memory s1 = _sigs(pk[0], pk[1], _hash(1, REQ, 85, URI, TAG));
+        vm.expectRevert(abi.encodeWithSelector(CardCheckValidator.OutOfOrder.selector, uint64(0)));
+        v.queue(1, REQ, 85, URI, RESP, TAG, s1);
+        _queue(0, REQ, 85, URI, TAG);
+        bytes[] memory s0 = _sigs(pk[0], pk[2], _hash(0, REQ, 85, URI, TAG));
+        vm.expectRevert(abi.encodeWithSelector(CardCheckValidator.OutOfOrder.selector, uint64(1)));
+        v.queue(0, REQ, 85, URI, RESP, TAG, s0); // not twice
     }
 
     function test_aLaterOrderUpdatesTheResponse() public {
-        _apply(0, REQ, 100);
-        _apply(1, REQ, 0);
+        _land(0, REQ, 100);
+        _land(1, REQ, 0);
         (,, uint8 response,,,) = reg.getValidationStatus(REQ);
         assertEq(response, 0);
         assertEq(v.lastSeqOf(REQ), 2);
     }
 
-    function test_onlyTheRelayer() public {
-        vm.expectRevert(CardCheckValidator.NotRelayer.selector);
-        v.applyOrder(0, REQ, 85, URI, RESP, TAG);
-    }
-
-    function test_ordersInSequenceOnly() public {
-        vm.prank(relayer);
-        vm.expectRevert(abi.encodeWithSelector(CardCheckValidator.OutOfOrder.selector, uint64(0)));
-        v.applyOrder(1, REQ, 85, URI, RESP, TAG);
-        _apply(0, REQ, 85);
-        vm.prank(relayer);
-        vm.expectRevert(abi.encodeWithSelector(CardCheckValidator.OutOfOrder.selector, uint64(1)));
-        v.applyOrder(0, REQ, 85, URI, RESP, TAG);
+    function test_anOlderOrderSettledLateDoesNotOverwrite() public {
+        _queue(0, REQ, 100, URI, TAG);
+        _queue(1, REQ, 0, URI, TAG);
+        vm.warp(block.timestamp + DELAY);
+        assertTrue(_settle(1, REQ, 0, URI, TAG));
+        assertFalse(_settle(0, REQ, 100, URI, TAG));
+        assertEq(v.refused(0), "a later order for this request was applied first");
+        (,, uint8 response,,,) = reg.getValidationStatus(REQ);
+        assertEq(response, 0);
     }
 
     function test_refusesARequestForAnotherValidator() public {
         bytes32 other = keccak256("other");
         reg.open(address(0x1234), 7, other);
-        assertFalse(_apply(0, other, 100));
+        assertFalse(_land(0, other, 100));
         assertEq(v.refused(0), "the request names another validator");
-        assertEq(v.nextSeq(), 1);
-        assertTrue(_apply(1, REQ, 100)); // the sequence moved on
+        assertEq(uint8(v.state(0)), uint8(CardCheckValidator.State.Refused));
+        assertTrue(_land(1, REQ, 100)); // the sequence moved on
     }
 
     function test_refusesAnUnknownRequest() public {
-        assertFalse(_apply(0, keccak256("nope"), 100));
+        assertFalse(_land(0, keccak256("nope"), 100));
         assertEq(v.refused(0), "no such request in the Validation Registry");
     }
 
     function test_refusesAResponseOver100() public {
-        assertFalse(_apply(0, REQ, 101));
+        assertFalse(_land(0, REQ, 101));
         assertEq(v.refused(0), "response over 100");
         (,,,,, uint256 lastUpdate) = reg.getValidationStatus(REQ);
         assertEq(lastUpdate, 0);
     }
 
-    function test_aRegistryThatRefusesDoesNotStopTheSequence() public {
+    function test_aRegistryThatRefusesIsRecorded() public {
         reg.breakIt();
-        assertFalse(_apply(0, REQ, 50));
+        assertFalse(_land(0, REQ, 50));
         assertEq(v.refused(0), "the Validation Registry refused the response");
-        assertEq(v.nextSeq(), 1);
         assertEq(v.lastSeqOf(REQ), 0);
     }
 
     function test_refusesATagOver32Bytes() public {
-        vm.prank(relayer);
-        assertFalse(v.applyOrder(0, REQ, 50, URI, RESP, "a-tag-that-is-longer-than-32-bytes"));
+        string memory long = "a-tag-that-is-longer-than-32-bytes";
+        _queue(0, REQ, 50, URI, long);
+        vm.warp(block.timestamp + DELAY);
+        assertFalse(_settle(0, REQ, 50, URI, long));
         assertEq(v.refused(0), "tag over 32 bytes");
     }
 
-    function test_setGateOnceByTheRelayer() public {
-        vm.expectRevert(CardCheckValidator.NotRelayer.selector);
+    function test_setGateOnceByTheDeployer() public {
+        vm.prank(att[0]);
+        vm.expectRevert(CardCheckValidator.NotDeployer.selector);
         v.setGate("0x1");
-        vm.prank(relayer);
         v.setGate("0xCardCheck");
         assertEq(v.gate(), "0xCardCheck");
-        vm.prank(relayer);
         vm.expectRevert(CardCheckValidator.GateAlreadySet.selector);
         v.setGate("0x2");
     }
 
     function test_hashCommitsToTheUriAsSent() public {
-        _apply(0, REQ, 85);
-        vm.prank(relayer);
-        v.applyOrder(1, REQ, 85, "data:application/json;base64,eyJhIjoyfQ==", RESP, TAG);
-        assertTrue(v.orderHash(0) != v.orderHash(1));
+        assertTrue(_hash(0, REQ, 85, URI, TAG) != _hash(0, REQ, 85, "data:application/json;base64,eyJhIjoyfQ==", TAG));
+    }
+}
+
+/// @dev The steward's case and its relatives: an order CardCheck never recorded.
+contract CardCheckValidatorForgeryTest is Base {
+    bytes32 genuine;
+    bytes32 forged;
+
+    function setUp() public override {
+        super.setUp();
+        genuine = _hash(0, REQ, 15, URI, TAG); // what CardCheck recorded
+        forged = _hash(0, REQ, 95, URI, TAG); // another in-range score with the original evidence hash
+    }
+
+    function test_oneKeyAloneCannotQueue() public {
+        bytes[] memory one = new bytes[](1);
+        one[0] = _sig(pk[0], forged);
+        vm.expectRevert(abi.encodeWithSelector(CardCheckValidator.NotEnoughSignatures.selector, 1, 2));
+        v.queue(0, REQ, 95, URI, RESP, TAG, one);
+        assertEq(v.nextSeq(), 0);
+    }
+
+    function test_theSameKeyTwiceIsOneSigner() public {
+        bytes[] memory twice = _sigs(pk[0], pk[0], forged);
+        vm.expectRevert(abi.encodeWithSelector(CardCheckValidator.DuplicateSigner.selector, att[0]));
+        v.queue(0, REQ, 95, URI, RESP, TAG, twice);
+    }
+
+    function test_aKeyThatIsNoAttestorCannotSign() public {
+        uint256 rogue = 0xBAD;
+        bytes[] memory s = _sigs(pk[0], rogue, forged);
+        vm.expectRevert(abi.encodeWithSelector(CardCheckValidator.UnknownSigner.selector, vm.addr(rogue)));
+        v.queue(0, REQ, 95, URI, RESP, TAG, s);
+    }
+
+    function test_signaturesForOneOrderDoNotQueueAnother() public {
+        // Two attestors signed the genuine order; the same signatures with another score recover to other addresses.
+        bytes[] memory s = _sigs(pk[0], pk[1], genuine);
+        vm.expectPartialRevert(CardCheckValidator.UnknownSigner.selector);
+        v.queue(0, REQ, 95, URI, RESP, TAG, s);
+    }
+
+    function test_signaturesAreBoundToThisContractAndChain() public {
+        address[] memory a = new address[](3);
+        for (uint256 i = 0; i < 3; i++) a[i] = att[i];
+        CardCheckValidator other = new CardCheckValidator(reg, a, 2, DELAY, "");
+        bytes[] memory s = _sigs(pk[0], pk[1], genuine); // signed for `v`
+        vm.expectPartialRevert(CardCheckValidator.UnknownSigner.selector);
+        other.queue(0, REQ, 15, URI, RESP, TAG, s);
+    }
+
+    function test_aForgeryByTwoKeysIsVetoedByTheThird() public {
+        v.queue(0, REQ, 95, URI, RESP, TAG, _sigs(pk[0], pk[1], forged));
+        vm.warp(block.timestamp + DELAY - 1);
+        vm.prank(att[2]); // the watcher sees a hash CardCheck never recorded
+        v.veto(0, "CardCheck recorded another hash for order 0");
+        assertEq(uint8(v.state(0)), uint8(CardCheckValidator.State.Vetoed));
+        vm.warp(block.timestamp + 1);
+        vm.expectRevert(CardCheckValidator.NotQueued.selector);
+        _settle(0, REQ, 95, URI, TAG);
+        (,,,,, uint256 lastUpdate) = reg.getValidationStatus(REQ);
+        assertEq(lastUpdate, 0); // the registry never saw 95
+
+        // The number is queued again with the order CardCheck recorded, signed by attestors 2 and 3.
+        v.queue(0, REQ, 15, URI, RESP, TAG, _sigs(pk[1], pk[2], genuine));
+        assertEq(v.orderHash(0), genuine);
+        vm.warp(block.timestamp + DELAY);
+        assertTrue(_settle(0, REQ, 15, URI, TAG));
+        (,, uint8 response,,,) = reg.getValidationStatus(REQ);
+        assertEq(response, 15);
+    }
+
+    function test_vetoOnlyByAnAttestorAndOnlyInTime() public {
+        _queue(0, REQ, 15, URI, TAG);
+        vm.expectRevert(CardCheckValidator.NotAttestor.selector);
+        v.veto(0, "no");
+        vm.warp(block.timestamp + DELAY);
+        vm.prank(att[2]);
+        vm.expectRevert(CardCheckValidator.TooLate.selector);
+        v.veto(0, "late");
+        vm.prank(att[2]);
+        vm.expectRevert(CardCheckValidator.NotQueued.selector);
+        v.veto(1, "nothing there");
+    }
+
+    function test_aQueuedOrderCannotBeReplaced() public {
+        _queue(0, REQ, 15, URI, TAG);
+        bytes[] memory s = _sigs(pk[1], pk[2], forged);
+        vm.expectRevert(abi.encodeWithSelector(CardCheckValidator.OutOfOrder.selector, uint64(1)));
+        v.queue(0, REQ, 95, URI, RESP, TAG, s);
+    }
+
+    function test_highSSignaturesAreRefused() public {
+        bytes32 d = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", v.attestation(forged)));
+        (uint8 vv, bytes32 r, bytes32 s) = vm.sign(pk[0], d);
+        uint256 n = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141;
+        bytes[] memory sigs = new bytes[](2);
+        sigs[0] = abi.encodePacked(r, bytes32(n - uint256(s)), vv == 27 ? uint8(28) : uint8(27));
+        sigs[1] = _sig(pk[1], forged);
+        vm.expectRevert(CardCheckValidator.BadSignature.selector);
+        v.queue(0, REQ, 95, URI, RESP, TAG, sigs);
     }
 }

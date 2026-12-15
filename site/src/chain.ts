@@ -63,12 +63,44 @@ export async function statusOnBase(h: string) {
 export async function nextSeq(): Promise<number> {
   return Number(await base.readContract({ address: VALIDATOR, abi: validatorAbi, functionName: "nextSeq" }));
 }
-export async function baseOrder(seq: number) {
-  const [hash, refused] = await Promise.all([
-    base.readContract({ address: VALIDATOR, abi: validatorAbi, functionName: "orderHash", args: [BigInt(seq)] }),
-    base.readContract({ address: VALIDATOR, abi: validatorAbi, functionName: "refused", args: [BigInt(seq)] }),
+const STATES = ["none", "queued", "applied", "refused", "vetoed"] as const;
+export type BaseOrder = { seq: number; hash: string; state: (typeof STATES)[number]; readyAt: number; refused: string; vetoReason: string };
+export async function baseOrder(seq: number): Promise<BaseOrder> {
+  const a = { address: VALIDATOR, abi: validatorAbi, args: [BigInt(seq)] } as const;
+  const [hash, state, readyAt, refused, vetoReason] = await Promise.all([
+    base.readContract({ ...a, functionName: "orderHash" }),
+    base.readContract({ ...a, functionName: "state" }),
+    base.readContract({ ...a, functionName: "readyAt" }),
+    base.readContract({ ...a, functionName: "refused" }),
+    base.readContract({ ...a, functionName: "vetoReason" }),
   ]);
-  return { hash, refused };
+  return { seq, hash: String(hash), state: STATES[Number(state)] ?? "none", readyAt: Number(readyAt), refused: String(refused), vetoReason: String(vetoReason) };
+}
+export async function getOrder(seq: number): Promise<Order | null> {
+  const feed: { orders: Order[] } = await view("list_orders", [BigInt(seq), 1n]);
+  return feed.orders[0] && feed.orders[0].seq === seq ? feed.orders[0] : null;
+}
+
+/**
+ * Where a GenLayer order stands on Base, judged against GenLayer: "landed" only when Base queued the same sha256,
+ * settled it, and the Validation Registry holds the same score and evidence hash for the request.
+ */
+export async function standing(o: Order, next?: number) {
+  const n = next ?? (await nextSeq());
+  if (o.seq >= n) return { kind: "wait" as const, text: "not queued on Base yet" };
+  const b = await baseOrder(o.seq);
+  if (b.state === "vetoed") return { kind: "bad" as const, text: `vetoed on Base: ${b.vetoReason}`, b };
+  if (b.hash.toLowerCase() !== o.hash.toLowerCase())
+    return { kind: "bad" as const, text: `Base differs from GenLayer: order ${o.seq} on Base has sha256 ${b.hash.slice(0, 10)}…`, b };
+  if (b.state === "queued") {
+    const at = new Date(b.readyAt * 1000).toISOString().slice(11, 16);
+    return { kind: "wait" as const, text: `same sha256 · queued, can settle after ${at} UTC`, b };
+  }
+  if (b.state === "refused") return { kind: "bad" as const, text: `refused on Base: ${b.refused}`, b };
+  const s = await statusOnBase(o.request_hash);
+  if (s && s.validator === VALIDATOR.toLowerCase() && s.tagged && s.response === o.response && s.responseHash.toLowerCase() === o.response_hash.toLowerCase())
+    return { kind: "ok" as const, text: `same sha256 · ${o.response} in the Validation Registry`, b };
+  return { kind: "mid" as const, text: s ? `applied; the registry now holds ${s.response} from a later order` : "applied", b };
 }
 
 /** The ValidationRequest a Base Sepolia transaction made: requestHash, agentId, validator and its block. */
