@@ -130,7 +130,24 @@ On the way, the attack from the v1 review was tried against the live contracts: 
 | The watcher (attestor 3) compares with CardCheck: "CardCheck has no order 3" | Vetoed; the registry never saw 95 | [Base](https://sepolia.basescan.org/tx/0xf15da04f505fbf2322fc76590af68b5cbdffeac256f5eb1d20a406d93550878d) |
 | CardCheck's real order #3 (the recheck, 0) is queued in the vetoed number and settled | Applied | [Base](https://sepolia.basescan.org/tx/0x07e05e9be15c0655031c86d0baddd68475fa19da1a6a8da2e660d69a928a802b) · [Base](https://sepolia.basescan.org/tx/0xb95e199d4b3cd9b186a4b7a0bd1940b3e8243fad1930af3bac684b0048ab0312) |
 
-### MetaMask test
+### MetaMask test (v1.1)
+
+Run on the site on 2026-12-15 from a MetaMask wallet (`0x4F80…06bf`) against the v1.1 contracts:
+
+| Step | Network | Transaction |
+|---|---|---|
+| `register()`: agent **#2630** | Base Sepolia | [0xac58edd6…](https://sepolia.basescan.org/tx/0xac58edd69fe80ad4e3d8cb8787a2e83724c979067eabc9521a2fbfbe8402568e) |
+| `setAgentUri(2630, …/api/sandbox/2630)` | Base Sepolia | [0xc871b9d3…](https://sepolia.basescan.org/tx/0xc871b9d3caed44fc717daf818a6258689c467bb31fc88bb9e7e44015839c5cab) |
+| `validationRequest(CardCheckValidator, 2630, …)`, request `0x18deee6e…` | Base Sepolia | [0x8fb43c63…](https://sepolia.basescan.org/tx/0x8fb43c637c9f358bcb4869786a838231c9c76c73bd87440c1215fc053a25c6e0) |
+| `check`: **100**, "3 of 3 endpoints answer; the live skills and tools deliver what the file advertises" (order #5) | GenLayer Studio | [0x51981d99…](https://explorer-studio.genlayer.com/tx/0x51981d99ab6f0e5e46baf7e80b67cd320de2d1fd3231c9455dd0aace412fa2dc) |
+| the site's `/api/relay`: attestors 1 and 2 signed order #5, queued until 14:25 UTC; the watcher left it alone | Base Sepolia | [0xf03c59b2…](https://sepolia.basescan.org/tx/0xf03c59b2c06aea8e36c0a0911d7519dc353c884b05ef677a4c70174801cfaff1) |
+| "Settle" after the delay: Validation Registry holds 100, tag `cardcheck-v1`; the site shows it as landed | Base Sepolia | [0x3e0e0cfb…](https://sepolia.basescan.org/tx/0x3e0e0cfb145aa36c93d1f2d56b98a067801cb4941602d36c23d2b09ca3f3b9b7) |
+
+Order #5 has the same sha256 on both chains (`0x845f0027…`), and `getSummary(2630, [CardCheckValidator],
+"cardcheck-v1")` returns count 1, average 100. "Settle" pressed before 14:25 UTC did nothing: the site settles
+only orders whose delay is over (the contract would refuse earlier with `TooEarly`).
+
+### MetaMask test (v1)
 
 Run on the v1 contracts (single relayer) on 2026-12-14 from a MetaMask wallet (`0x4F80…06bf`), not a script:
 
