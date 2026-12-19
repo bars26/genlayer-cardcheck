@@ -1,6 +1,6 @@
 import "./style.css";
 import type { Hex } from "viem";
-import { agentOnBase, checksForAgent, getOrder, listChecks, listOrders, nextSeq, requestInTx, standing, stats, getCheck, type Check } from "./chain";
+import { agentOnBase, checksForAgent, getOrder, listChecks, listOrders, nextSeq, requestInTx, standing, stats, getCheck, unbacked, type Check } from "./chain";
 import { BASESCAN, CARD_CHECK, IDENTITY, IPFS_GATEWAY, STUDIO_EXPLORER, VALIDATION, VALIDATOR } from "./config";
 import { askValidation, check, connect, pointAtSandbox, recheck, registerAgent, relay } from "./wallet";
 
@@ -56,13 +56,16 @@ async function lookup(raw: string) {
   const id = Number(raw);
   if (!/^\d+$/.test(raw) ) { out.innerHTML = `<p class="muted">Type an agent id (a number).</p>`; return; }
   out.innerHTML = `<p class="muted">Reading Base Sepolia and GenLayer Studio…</p>`;
-  const [agent, checks] = await Promise.all([agentOnBase(id), checksForAgent(id).catch(() => [] as Check[])]);
+  const [agent, checks, forged] = await Promise.all([agentOnBase(id), checksForAgent(id).catch(() => null), unbacked(id).catch(() => null)]);
   if (!agent.owner) { out.innerHTML = `<p class="verdict bad">No agent #${id} in the Identity Registry on Base Sepolia.</p>`; return; }
   const head = `<dl style="margin-top:8px">
       <dt>Owner</dt><dd>${baseAddr(agent.owner, 6)}</dd>
       <dt>File now</dt><dd>${agent.uri ? link(fileHref(agent.uri), agent.uri) : "none"}</dd>
       <dt>CardCheck on Base</dt><dd>${agent.count ? `${agent.count} response${agent.count > 1 ? "s" : ""}, average <b>${agent.average}</b> (getSummary, tag cardcheck-v1)` : "no CardCheck response yet"}</dd>
-    </dl>`;
+    </dl>
+    ${forged === null ? `<p class="muted small">Could not compare the registry with GenLayer just now; treat the average as unchecked.</p>` : ""}
+    ${(forged || []).map((f) => `<p class="verdict bad">The registry holds ${f.response} for request ${esc(short(f.requestHash, 8))}, a score GenLayer did not record. Do not rely on the average.</p>`).join("")}`;
+  if (!checks) { out.innerHTML = head + `<p class="muted">GenLayer Studio did not answer; try again in a moment.</p>`; return; }
   if (!checks.length) { out.innerHTML = head + `<p class="muted">CardCheck has not checked a request for this agent yet.</p>`; return; }
   const blocks = await Promise.all([...checks].reverse().map(checkHtml));
   out.innerHTML = head + blocks.join("");
@@ -168,16 +171,19 @@ async function relayAndShow(requestHash: string) {
   const c = await getCheck(requestHash);
   const o = c ? await getOrder(c.last_seq) : null;
   const st = o ? await standing(o) : null;
-  if (st && (st.kind === "ok" || st.kind === "mid")) {
-    done(5); done(6, `The Validation Registry holds <b>${o!.response}</b> for this request, the score GenLayer recorded.`);
+  if (st && st.kind === "ok") {
+    done(5); done(6, `The Validation Registry holds <b>${o!.response}</b> for this request: read back from Base, the same score, evidence hash and sha256 GenLayer recorded.`);
     btn("#b-settle").disabled = true;
     status(`On Base: ${esc(st.text)}.${txs ? ` ${txs}` : ""}`);
   } else if (st && st.b && st.b.state === "queued" && st.kind === "wait") {
     const at = new Date(st.b.readyAt * 1000);
-    done(5, `Order #${o!.seq} queued with two attestor signatures; same sha256 as GenLayer. Any attestor can veto it until ${at.toISOString().slice(11, 16)} UTC.`);
+    done(5, `Order #${o!.seq} queued with two attestor signatures; same sha256 as GenLayer. It can settle after ${at.toISOString().slice(11, 16)} UTC, if attestor 3 finds the same order on GenLayer; any attestor can veto it until then.`);
     btn("#b-settle").disabled = false;
     status(`Queued on Base${txs ? ` (${txs})` : ""}. After ${at.toLocaleTimeString()} press Settle to write it into the Validation Registry.`);
   } else {
+    // Vetoed, refused, replaced, or a registry that holds something else: never shown as landed.
+    $("#s6").classList.remove("done");
+    $("#s6-text").textContent = st ? `Not landed. Order #${o!.seq}: ${st.text}.` : "Not landed: the order is not on Base yet.";
     status(st ? `Order #${o!.seq}: ${esc(st.text)}${r?.error ? ` (${esc(r.error)})` : ""}` : `Not on Base yet${r?.error ? ` (${esc(r.error)})` : ""}; press Queue now in a moment.`, st?.kind === "bad");
   }
   if (c) { ($("#agent-in") as HTMLInputElement).value = String(c.agent_id); lookup(String(c.agent_id)); }

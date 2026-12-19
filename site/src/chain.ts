@@ -5,9 +5,10 @@ import { baseSepolia } from "viem/chains";
 import { createClient } from "genlayer-js";
 import { studionet } from "genlayer-js/chains";
 import { identityAbi, validationAbi, validatorAbi } from "./abi";
+import { judgeOrder, judgeRegistry, type Holds } from "./judge";
 import { AGENT_REGISTRY, BASE_RPC, CARD_CHECK, IDENTITY, IPFS_GATEWAY, STUDIO_RPC, TAG, VALIDATION, VALIDATOR } from "./config";
 
-export const base = createPublicClient({ chain: baseSepolia, transport: http(BASE_RPC) });
+export const base = createPublicClient({ chain: baseSepolia, transport: http(BASE_RPC), batch: { multicall: true } });
 const studio = createClient({ chain: studionet, endpoint: STUDIO_RPC });
 export const tagWord = stringToHex(TAG, { size: 32 });
 
@@ -81,26 +82,29 @@ export async function getOrder(seq: number): Promise<Order | null> {
   return feed.orders[0] && feed.orders[0].seq === seq ? feed.orders[0] : null;
 }
 
-/**
- * Where a GenLayer order stands on Base, judged against GenLayer: "landed" only when Base queued the same sha256,
- * settled it, and the Validation Registry holds the same score and evidence hash for the request.
- */
+/** What the Validation Registry holds for a request, checked against GenLayer (see judge.ts). */
+export async function registryHolds(requestHash: string, known?: Order): Promise<Holds> {
+  const [s, last] = await Promise.all([
+    statusOnBase(requestHash),
+    base.readContract({ address: VALIDATOR, abi: validatorAbi, functionName: "lastSeqOf", args: [requestHash as Hex] }).then(Number),
+  ]);
+  if (!s || !last) return judgeRegistry(requestHash, VALIDATOR, s, last, null, null);
+  const [o, b] = await Promise.all([known?.seq === last - 1 ? known : getOrder(last - 1), baseOrder(last - 1)]);
+  return judgeRegistry(requestHash, VALIDATOR, s, last, o, b);
+}
+
+/** Where a GenLayer order stands on Base, judged against GenLayer (see judge.ts). */
 export async function standing(o: Order, next?: number) {
   const n = next ?? (await nextSeq());
-  if (o.seq >= n) return { kind: "wait" as const, text: "not queued on Base yet" };
-  const b = await baseOrder(o.seq);
-  if (b.state === "vetoed") return { kind: "bad" as const, text: `vetoed on Base: ${b.vetoReason}`, b };
-  if (b.hash.toLowerCase() !== o.hash.toLowerCase())
-    return { kind: "bad" as const, text: `Base differs from GenLayer: order ${o.seq} on Base has sha256 ${b.hash.slice(0, 10)}…`, b };
-  if (b.state === "queued") {
-    const at = new Date(b.readyAt * 1000).toISOString().slice(11, 16);
-    return { kind: "wait" as const, text: `same sha256 · queued, can settle after ${at} UTC`, b };
-  }
-  if (b.state === "refused") return { kind: "bad" as const, text: `refused on Base: ${b.refused}`, b };
-  const s = await statusOnBase(o.request_hash);
-  if (s && s.validator === VALIDATOR.toLowerCase() && s.tagged && s.response === o.response && s.responseHash.toLowerCase() === o.response_hash.toLowerCase())
-    return { kind: "ok" as const, text: `same sha256 · ${o.response} in the Validation Registry`, b };
-  return { kind: "mid" as const, text: s ? `applied; the registry now holds ${s.response} from a later order` : "applied", b };
+  const [holds, b] = await Promise.all([registryHolds(o.request_hash, o), o.seq < n ? baseOrder(o.seq) : null]);
+  return { ...judgeOrder(o, b, holds), b };
+}
+
+/** An agent's requests (newest 25) for which the registry holds a CardCheckValidator answer GenLayer did not record. */
+export async function unbacked(agentId: number) {
+  const hashes = await base.readContract({ address: VALIDATION, abi: validationAbi, functionName: "getAgentValidations", args: [BigInt(agentId)] });
+  const held = await Promise.all(hashes.slice(-25).map(async (h) => ({ requestHash: h as string, holds: await registryHolds(h) })));
+  return held.flatMap(({ requestHash, holds }) => (holds.read && holds.answered && !holds.genuine ? [{ requestHash, response: holds.response }] : []));
 }
 
 /** The ValidationRequest a Base Sepolia transaction made: requestHash, agentId, validator and its block. */

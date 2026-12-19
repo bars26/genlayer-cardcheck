@@ -1,16 +1,18 @@
 // Carries CardCheck's orders from GenLayer Studio to CardCheckValidator on Base Sepolia:
 //   1. queue: each new order, with signatures from two attestors that each read it from GenLayer (scripts/attest.mjs);
 //      a vetoed number is queued again with the order CardCheck recorded;
-//   2. settle: each queued order whose delay is over, with the fields CardCheck recorded.
+//   2. settle: each queued order whose delay is over, with the fields CardCheck recorded and the confirmation of
+//      attestor 3, which reads GenLayer again before it signs.
 // The submitting key only pays gas: CardCheckValidator checks the signatures and the hashes.
 //
 //   node scripts/relay.mjs
 
 import { artifact, deployments, keys, pub, send } from "./base.mjs";
-import { attest, genlayerOrder, studio, verifiedHash } from "./attest.mjs";
+import { attest, confirm, genlayerOrder, mismatch, studio } from "./attest.mjs";
 
 const STATE = ["none", "queued", "applied", "refused", "vetoed"];
 const SIGNERS = ["attestor1", "attestor2"];
+const CONFIRMER = "attestor3";
 
 export async function baseOrder(d, abi, seq) {
   const [hash, state, readyAt, refused, vetoReason] = await Promise.all(
@@ -48,7 +50,7 @@ export async function queueAll({ quiet = false } = {}) {
   return done;
 }
 
-/** Settles every queued order whose delay is over, with the fields CardCheck recorded. */
+/** Settles every queued order whose delay is over, with the fields CardCheck recorded and attestor 3's confirmation. */
 export async function settleReady({ quiet = false } = {}) {
   const d = deployments();
   const { abi } = artifact("CardCheckValidator");
@@ -60,12 +62,13 @@ export async function settleReady({ quiet = false } = {}) {
     const b = await baseOrder(d, abi, seq);
     if (b.state !== "queued" || b.readyAt > now) continue;
     const o = await genlayerOrder(gl, d.card_check, seq);
-    if (!o || verifiedHash(o) !== b.hash.toLowerCase()) {
+    if (mismatch(o, seq, b.hash)) {
       if (!quiet) console.log(`order ${seq} on Base is not the order CardCheck recorded: not settling it`);
       continue;
     }
+    const confirmed = await confirm({ key: keys[CONFIRMER].key, o, validator: d.validator, seq, baseHash: b.hash });
     const r = await send("relayer", { address: d.validator, abi, functionName: "settle",
-      args: [BigInt(seq), o.request_hash, o.response, o.response_uri, o.response_hash, o.tag] });
+      args: [BigInt(seq), o.request_hash, o.response, o.response_uri, o.response_hash, o.tag, confirmed] });
     const after = await baseOrder(d, abi, seq);
     if (!quiet) console.log(`settled order ${seq} ${o.kind} agent ${o.agent_id} -> ${after.state}${after.refused ? `: ${after.refused}` : ""} (${r.transactionHash})`);
     done.push({ seq, kind: o.kind, agent_id: o.agent_id, response: o.response, settle_tx: r.transactionHash, state: after.state, refused: after.refused });

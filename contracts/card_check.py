@@ -28,9 +28,9 @@ CardCheck is such a validator, run by GenLayer's validators instead of one serve
    and up to 30 for what the live endpoints deliver. The evidence goes with the score as a data: URI, and its keccak-256
    as responseHash, so the whole reading is on Base.
 4. Every result is an order (seq), stored with sha256 of its canonical text. On Base, CardCheckValidator queues an order
-   only with signatures from 2 of its 3 attestors, each of which reads the order here and recomputes that hash; any one
-   attestor can veto a queued order during the delay, and after it anyone settles the order, which calls
-   validationResponse. Both chains store sha256 of the same text for every order, so anyone can compare them.
+   only with signatures from 2 of its 3 attestors, each of which reads the order here and recomputes that hash. After a
+   delay it settles only if an attestor that did not queue it has read the order here too and confirmed it; any one
+   attestor can veto it until then. Settling calls validationResponse. Both chains store sha256 of the same text for every order, so anyone can compare them.
 
 recheck(requestHash) reads the same request again, at most every 10 minutes, and records a new order when the result
 changed: an agent that swaps its registration file or loses an endpoint loses its score.

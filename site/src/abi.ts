@@ -22,6 +22,7 @@ export const validatorAbi = parseAbi([
   "function readyAt(uint64) view returns (uint64)",
   "function refused(uint64) view returns (string)",
   "function vetoReason(uint64) view returns (string)",
+  "function lastSeqOf(bytes32) view returns (uint64)",
   "function delay() view returns (uint64)",
   "function threshold() view returns (uint8)",
   "function attestors() view returns (address[])",

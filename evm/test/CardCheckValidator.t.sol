@@ -71,7 +71,7 @@ contract MiniValidationRegistry is IValidationRegistry {
     }
 }
 
-/// @dev Shared setup: three attestors, two must sign, one hour of delay.
+/// @dev Shared setup: three attestors, two must sign, the third confirms, one hour of delay.
 abstract contract Base is Test {
     MiniValidationRegistry reg;
     CardCheckValidator v;
@@ -108,6 +108,12 @@ abstract contract Base is Test {
         return abi.encodePacked(r, s, vv);
     }
 
+    function _confirm(uint256 key, bytes32 h) internal view returns (bytes memory) {
+        bytes32 d = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", v.confirmation(h)));
+        (uint8 vv, bytes32 r, bytes32 s) = vm.sign(key, d);
+        return abi.encodePacked(r, s, vv);
+    }
+
     function _sigs(uint256 k1, uint256 k2, bytes32 h) internal view returns (bytes[] memory s) {
         s = new bytes[](2);
         s[0] = _sig(k1, h);
@@ -123,7 +129,8 @@ abstract contract Base is Test {
         internal
         returns (bool)
     {
-        return v.settle(seq, req, response, uri, RESP, tag);
+        bytes memory c = _confirm(pk[2], _hash(seq, req, response, uri, tag));
+        return v.settle(seq, req, response, uri, RESP, tag, c);
     }
 
     /// Queue with two attestors, wait out the delay, settle.
@@ -173,6 +180,8 @@ contract CardCheckValidatorTest is Base {
         four[3] = address(0xD);
         vm.expectRevert(CardCheckValidator.BadConfig.selector);
         new CardCheckValidator(reg, four, 2, DELAY, ""); // 2 of 4 is not a majority
+        vm.expectRevert(CardCheckValidator.BadConfig.selector);
+        new CardCheckValidator(reg, a, 3, DELAY, ""); // nobody left to confirm
         a[2] = a[0];
         vm.expectRevert(CardCheckValidator.BadConfig.selector);
         new CardCheckValidator(reg, a, 2, DELAY, ""); // the same key twice
@@ -189,12 +198,14 @@ contract CardCheckValidatorTest is Base {
         assertEq(lastUpdate, 0); // nothing in the registry while queued
         assertEq(before, 0);
 
+        bytes memory early = _confirm(pk[2], h);
         vm.expectRevert(abi.encodeWithSelector(CardCheckValidator.TooEarly.selector, uint64(block.timestamp + DELAY)));
-        _settle(0, REQ, 85, URI, TAG);
+        v.settle(0, REQ, 85, URI, RESP, TAG, early);
 
         vm.warp(block.timestamp + DELAY);
+        bytes memory c = _confirm(pk[2], h);
         vm.prank(address(0x5E77)); // anyone settles
-        assertTrue(v.settle(0, REQ, 85, URI, RESP, TAG));
+        assertTrue(v.settle(0, REQ, 85, URI, RESP, TAG, c));
         (address validator, uint256 agentId, uint8 response, bytes32 rh, bytes32 tag,) = reg.getValidationStatus(REQ);
         assertEq(validator, address(v));
         assertEq(agentId, 56);
@@ -208,11 +219,13 @@ contract CardCheckValidatorTest is Base {
     function test_settleNeedsTheQueuedFields() public {
         _queue(0, REQ, 85, URI, TAG);
         vm.warp(block.timestamp + DELAY);
+        bytes memory c90 = _confirm(pk[2], _hash(0, REQ, 90, URI, TAG));
         vm.expectRevert(CardCheckValidator.NotTheQueuedOrder.selector);
-        _settle(0, REQ, 90, URI, TAG);
+        v.settle(0, REQ, 90, URI, RESP, TAG, c90);
         assertTrue(_settle(0, REQ, 85, URI, TAG));
+        bytes memory c = _confirm(pk[2], _hash(0, REQ, 85, URI, TAG));
         vm.expectRevert(CardCheckValidator.NotQueued.selector);
-        _settle(0, REQ, 85, URI, TAG); // once
+        v.settle(0, REQ, 85, URI, RESP, TAG, c); // once
     }
 
     function test_ordersAreNumberedInSequence() public {
@@ -350,8 +363,9 @@ contract CardCheckValidatorForgeryTest is Base {
         v.veto(0, "CardCheck recorded another hash for order 0");
         assertEq(uint8(v.state(0)), uint8(CardCheckValidator.State.Vetoed));
         vm.warp(block.timestamp + 1);
+        bytes memory c = _confirm(pk[2], forged);
         vm.expectRevert(CardCheckValidator.NotQueued.selector);
-        _settle(0, REQ, 95, URI, TAG);
+        v.settle(0, REQ, 95, URI, RESP, TAG, c);
         (,,,,, uint256 lastUpdate) = reg.getValidationStatus(REQ);
         assertEq(lastUpdate, 0); // the registry never saw 95
 
@@ -359,22 +373,90 @@ contract CardCheckValidatorForgeryTest is Base {
         v.queue(0, REQ, 15, URI, RESP, TAG, _sigs(pk[1], pk[2], genuine));
         assertEq(v.orderHash(0), genuine);
         vm.warp(block.timestamp + DELAY);
-        assertTrue(_settle(0, REQ, 15, URI, TAG));
+        // This time attestor 3 helped queue it, so attestor 1 confirms.
+        assertTrue(v.settle(0, REQ, 15, URI, RESP, TAG, _confirm(pk[0], genuine)));
         (,, uint8 response,,,) = reg.getValidationStatus(REQ);
         assertEq(response, 15);
     }
 
-    function test_vetoOnlyByAnAttestorAndOnlyInTime() public {
+    /// The v1.1 review's case: a genuine 15 has landed; attestors 1 and 2 then queue a later 95 for the same request and
+    /// attestor 3 stays silent past the delay.
+    function test_aLaterConflictingScoreCannotSettleWhileTheThirdIsSilent() public {
+        assertTrue(_land(0, REQ, 15));
+        bytes32 later = _hash(1, REQ, 95, URI, TAG);
+        v.queue(1, REQ, 95, URI, RESP, TAG, _sigs(pk[0], pk[1], later));
+        vm.warp(block.timestamp + 365 days);
+
+        bytes[5] memory tries;
+        tries[0] = ""; // nothing
+        tries[1] = _confirm(pk[0], later); // an attestor that queued it confirms its own order
+        tries[2] = _sig(pk[2], genuine); // attestor 3's signatures over the genuine order
+        tries[3] = _confirm(pk[2], genuine);
+        tries[4] = _confirm(0xBAD, later); // a key that is no attestor
+        for (uint256 i = 0; i < 5; i++) {
+            (bool ok,) = address(v).call(abi.encodeCall(v.settle, (1, REQ, 95, URI, RESP, TAG, tries[i])));
+            assertFalse(ok);
+        }
+        (,, uint8 response,,,) = reg.getValidationStatus(REQ);
+        assertEq(response, 15);
+        assertEq(v.lastSeqOf(REQ), 1);
+
+        vm.prank(att[2]); // however late, the veto still works and frees the number
+        v.veto(1, "CardCheck has no order 1");
+        assertTrue(_land(1, REQ, 40)); // the order CardCheck did record
+        (,, response,,,) = reg.getValidationStatus(REQ);
+        assertEq(response, 40);
+    }
+
+    function test_confirmationErrors() public {
+        _queue(0, REQ, 15, URI, TAG);
+        vm.warp(block.timestamp + DELAY);
+        bytes memory own = _confirm(pk[1], genuine);
+        vm.expectRevert(abi.encodeWithSelector(CardCheckValidator.ConfirmerSignedTheQueue.selector, att[1]));
+        v.settle(0, REQ, 15, URI, RESP, TAG, own);
+        bytes memory rogue = _confirm(0xBAD, genuine);
+        vm.expectRevert(abi.encodeWithSelector(CardCheckValidator.UnknownSigner.selector, vm.addr(0xBAD)));
+        v.settle(0, REQ, 15, URI, RESP, TAG, rogue);
+        bytes memory queueSig = _sig(pk[2], genuine); // signs `attestation`, not `confirmation`
+        vm.expectPartialRevert(CardCheckValidator.UnknownSigner.selector);
+        v.settle(0, REQ, 15, URI, RESP, TAG, queueSig);
+        vm.expectRevert(CardCheckValidator.BadSignature.selector);
+        v.settle(0, REQ, 15, URI, RESP, TAG, "");
+        assertEq(uint8(v.state(0)), uint8(CardCheckValidator.State.Queued));
+    }
+
+    function test_aConfirmationCannotQueue() public {
+        bytes[] memory s = new bytes[](2);
+        s[0] = _sig(pk[0], genuine);
+        s[1] = _confirm(pk[2], genuine);
+        vm.expectPartialRevert(CardCheckValidator.UnknownSigner.selector);
+        v.queue(0, REQ, 15, URI, RESP, TAG, s);
+    }
+
+    function test_requeueingForgetsTheEarlierSigners() public {
+        v.queue(0, REQ, 95, URI, RESP, TAG, _sigs(pk[0], pk[1], forged));
+        vm.prank(att[2]);
+        v.veto(0, "forged");
+        v.queue(0, REQ, 15, URI, RESP, TAG, _sigs(pk[0], pk[2], genuine));
+        vm.warp(block.timestamp + DELAY);
+        bytes memory c3 = _confirm(pk[2], genuine);
+        vm.expectRevert(abi.encodeWithSelector(CardCheckValidator.ConfirmerSignedTheQueue.selector, att[2]));
+        v.settle(0, REQ, 15, URI, RESP, TAG, c3);
+        assertTrue(v.settle(0, REQ, 15, URI, RESP, TAG, _confirm(pk[1], genuine)));
+    }
+
+    function test_vetoOnlyByAnAttestorUntilSettled() public {
         _queue(0, REQ, 15, URI, TAG);
         vm.expectRevert(CardCheckValidator.NotAttestor.selector);
         v.veto(0, "no");
-        vm.warp(block.timestamp + DELAY);
-        vm.prank(att[2]);
-        vm.expectRevert(CardCheckValidator.TooLate.selector);
-        v.veto(0, "late");
         vm.prank(att[2]);
         vm.expectRevert(CardCheckValidator.NotQueued.selector);
         v.veto(1, "nothing there");
+        vm.warp(block.timestamp + DELAY);
+        _settle(0, REQ, 15, URI, TAG);
+        vm.prank(att[2]);
+        vm.expectRevert(CardCheckValidator.NotQueued.selector);
+        v.veto(0, "settled already");
     }
 
     function test_aQueuedOrderCannotBeReplaced() public {

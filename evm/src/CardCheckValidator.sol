@@ -36,17 +36,19 @@ interface IValidationRegistry {
 /// - Attestors. An order is queued only with signatures from `threshold` distinct attestors (2 of 3 here) over the
 ///   sha256 of its canonical text. Each attestor reads the order from CardCheck on GenLayer and recomputes that hash
 ///   before signing (scripts/attest.mjs). Anyone may submit a signed order and pay the gas.
-/// - Delay and veto. A queued order waits `delay` seconds. Until then any single attestor can veto it, so a forged
-///   order needs every attestor to sign or stay silent; an honest attestor that sees a queued hash CardCheck never
-///   recorded vetoes it (scripts/watch.mjs). A vetoed number can be queued again, with the order CardCheck recorded.
-/// - Settle. After the delay anyone settles the order by sending its fields again; they must hash to the queued hash.
-///   Settling answers in the Validation Registry, unless the order does not fit (a request that names another
-///   validator, a response over 100, a registry that refuses, a later order for the same request already applied):
-///   then it is recorded as refused.
+/// - Confirmation. A queued order settles only with one more signature, from an attestor that did not sign it into the
+///   queue. That attestor reads GenLayer too and confirms only an order CardCheck recorded. Nothing lands because
+///   somebody was silent: if it is down, slow or never asked, the order stays queued and the registry keeps its answer.
+/// - Delay and veto. A queued order also waits `delay` seconds, and any single attestor can veto it until it is settled
+///   (scripts/watch.mjs). A veto frees the number: it can be queued again, with the order CardCheck recorded.
+/// - Settle. After the delay anyone settles the order by sending its fields again with the confirmation; they must hash
+///   to the queued hash. Settling answers in the Validation Registry, unless the order does not fit (a request that
+///   names another validator, a response over 100, a registry that refuses, a later order for the same request already
+///   applied): then it is recorded as refused.
 ///
-/// What is left to trust: that not every attestor signs a forgery or ignores one for `delay` seconds. A vetoing
-/// attestor can delay an order, never change one. The demo's three attestor keys are held by one person; the contract
-/// enforces the threshold whoever holds them.
+/// What is left to trust: that `threshold` + 1 attestors (all three here) do not sign the same forgery. The price is
+/// liveness: an attestor can hold an order back, by a veto or by silence, never change one. The demo's three attestor
+/// keys are held by one person; the contract enforces the numbers whoever holds them.
 contract CardCheckValidator {
     enum State {
         None,
@@ -73,11 +75,13 @@ contract CardCheckValidator {
     mapping(uint64 => bytes32) public orderHash; // sha256 of the canonical text, as queued
     mapping(uint64 => State) public state;
     mapping(uint64 => uint64) public readyAt;
+    mapping(uint64 => uint256) public queuedBy; // bit i: the attestor with attestorIndex i signed it into the queue
     mapping(uint64 => string) public refused; // why a settled order was not applied
     mapping(uint64 => string) public vetoReason;
     mapping(bytes32 => uint64) public lastSeqOf; // requestHash -> 1 + the last order applied to it (0: none)
 
     event Queued(uint64 indexed seq, bytes32 hash, uint64 readyAt, uint256 signers);
+    event Confirmed(uint64 indexed seq, address indexed by, bytes32 hash);
     event Vetoed(uint64 indexed seq, address indexed by, bytes32 hash, string reason);
     event Applied(uint64 indexed seq, bytes32 indexed requestHash, uint8 response, bytes32 responseHash, bytes32 hash);
     event Refused(uint64 indexed seq, bytes32 indexed requestHash, string why, bytes32 hash);
@@ -93,7 +97,7 @@ contract CardCheckValidator {
     error NotEnoughSignatures(uint256 have, uint256 need);
     error NotQueued();
     error TooEarly(uint64 readyAt);
-    error TooLate();
+    error ConfirmerSignedTheQueue(address signer);
     error NotTheQueuedOrder();
 
     constructor(
@@ -104,7 +108,8 @@ contract CardCheckValidator {
         string memory gate_
     ) {
         uint256 n = attestors_.length;
-        if (n == 0 || n > 16 || threshold_ < 2 || threshold_ > n || 2 * uint256(threshold_) <= n) revert BadConfig();
+        // At least one attestor must be left over to confirm what the others queued.
+        if (n > 16 || threshold_ < 2 || threshold_ >= n || 2 * uint256(threshold_) <= n) revert BadConfig();
         for (uint256 i = 0; i < n; i++) {
             address a = attestors_[i];
             if (a == address(0) || attestorIndex[a] != 0) revert BadConfig();
@@ -134,6 +139,12 @@ contract CardCheckValidator {
         return keccak256(abi.encode("CardCheck order", block.chainid, address(this), hash));
     }
 
+    /// @notice What another attestor signs to let a queued order settle. Not the same value as `attestation`, so a
+    /// signature that queues an order can never be passed off as its confirmation.
+    function confirmation(bytes32 hash) public view returns (bytes32) {
+        return keccak256(abi.encode("CardCheck confirmation", block.chainid, address(this), hash));
+    }
+
     /// @notice Queues CardCheck's order `seq` with `threshold` attestor signatures over its hash. `seq` is the next
     /// number, or a vetoed one queued again. Anyone may call.
     function queue(
@@ -153,49 +164,45 @@ contract CardCheckValidator {
         orderHash[seq] = h;
         state[seq] = State.Queued;
         readyAt[seq] = at;
+        queuedBy[seq] = signers;
         emit Queued(seq, h, at, signers);
     }
 
-    /// @notice Any one attestor stops a queued order before its delay ends (say why: e.g. "CardCheck recorded another
+    /// @notice Any one attestor stops a queued order, at any time before it is settled (say why: e.g. "CardCheck recorded another
     /// hash for this order").
     function veto(uint64 seq, string calldata reason) external {
         if (attestorIndex[msg.sender] == 0) revert NotAttestor();
         if (state[seq] != State.Queued) revert NotQueued();
-        if (block.timestamp >= readyAt[seq]) revert TooLate();
         state[seq] = State.Vetoed;
         vetoReason[seq] = reason;
         emit Vetoed(seq, msg.sender, orderHash[seq], reason);
     }
 
-    /// @notice After the delay, anyone settles a queued order by sending its fields again: answers the request in the
-    /// Validation Registry, or records why not.
+    /// @notice After the delay, anyone settles a queued order by sending its fields again with the confirmation of an
+    /// attestor that did not queue it: answers the request in the Validation Registry, or records why not.
     function settle(
         uint64 seq,
         bytes32 requestHash,
         uint8 response,
         string calldata responseURI,
         bytes32 responseHash,
-        string calldata tag
+        string calldata tag,
+        bytes calldata confirmed
     ) external returns (bool applied) {
         if (state[seq] != State.Queued) revert NotQueued();
         if (block.timestamp < readyAt[seq]) revert TooEarly(readyAt[seq]);
         bytes32 h = sha256(bytes(canonical(seq, requestHash, response, keccak256(bytes(responseURI)), responseHash, tag)));
         if (h != orderHash[seq]) revert NotTheQueuedOrder();
+        _checkConfirmation(seq, h, confirmed);
         string memory why = bytes(tag).length > 32
             ? "tag over 32 bytes"
             : lastSeqOf[requestHash] > seq ? "a later order for this request was applied first" : _check(requestHash, response);
         if (bytes(why).length == 0) {
-            // State first: the registry is called with this order already settled.
-            uint64 before = lastSeqOf[requestHash];
-            state[seq] = State.Applied;
-            lastSeqOf[requestHash] = seq + 1;
-            try registry.validationResponse(requestHash, response, responseURI, responseHash, tagWord(tag)) {
+            if (_answer(seq, requestHash, response, responseURI, responseHash, tagWord(tag))) {
                 emit Applied(seq, requestHash, response, responseHash, h);
                 return true;
-            } catch {
-                lastSeqOf[requestHash] = before;
-                why = "the Validation Registry refused the response";
             }
+            why = "the Validation Registry refused the response";
         }
         state[seq] = State.Refused;
         refused[seq] = why;
@@ -203,8 +210,37 @@ contract CardCheckValidator {
         return false;
     }
 
+    /// @dev State first: the registry is called with this order already settled.
+    function _answer(
+        uint64 seq,
+        bytes32 requestHash,
+        uint8 response,
+        string calldata responseURI,
+        bytes32 responseHash,
+        bytes32 tag
+    ) internal returns (bool) {
+        uint64 before = lastSeqOf[requestHash];
+        state[seq] = State.Applied;
+        lastSeqOf[requestHash] = seq + 1;
+        try registry.validationResponse(requestHash, response, responseURI, responseHash, tag) {
+            return true;
+        } catch {
+            lastSeqOf[requestHash] = before;
+            return false;
+        }
+    }
+
+    /// @dev The confirmation must come from an attestor whose signature did not queue the order.
+    function _checkConfirmation(uint64 seq, bytes32 h, bytes calldata confirmed) internal {
+        address confirmer = _recover(_digest(confirmation(h)), confirmed);
+        uint8 idx = attestorIndex[confirmer];
+        if (idx == 0) revert UnknownSigner(confirmer);
+        if (queuedBy[seq] & (1 << idx) != 0) revert ConfirmerSignedTheQueue(confirmer);
+        emit Confirmed(seq, confirmer, h);
+    }
+
     function _verify(bytes32 h, bytes[] calldata signatures) internal view returns (uint256 seen) {
-        bytes32 digest = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", attestation(h)));
+        bytes32 digest = _digest(attestation(h));
         uint256 count;
         for (uint256 i = 0; i < signatures.length; i++) {
             address signer = _recover(digest, signatures[i]);
@@ -216,6 +252,10 @@ contract CardCheckValidator {
             count++;
         }
         if (count < threshold) revert NotEnoughSignatures(count, threshold);
+    }
+
+    function _digest(bytes32 word) internal pure returns (bytes32) {
+        return keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", word));
     }
 
     function _recover(bytes32 digest, bytes calldata sig) internal pure returns (address signer) {

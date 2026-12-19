@@ -2,7 +2,7 @@
   "chain": "Base Sepolia (84532)",
   "identity_registry": "0x8004AA63c570c570eBF15376c0dB199918BFe9Fb",
   "validation_registry": "0x8004C269D0A5647E51E121FeB226200ECE932d55",
-  "validator_tx": "0x3654b69a5b8720d446ec4f20d753a4fd24207766388c8b5dc2f27ea656d69d47",
+  "validator_tx": "0xb2fe19cb080bbabad962e6a5b6e4558ba4afcd2a38f06d0b5540dd092fa2e3c2",
   "agents": {
     "tally": {
       "id": 2626,
@@ -27,6 +27,16 @@
       "validator": "0x7b43bdf73ccfd37c78f47bf17355a4e67d6ebccc",
       "card_check": "0x9008e4A8f74CEF1A5678751471952c01378D607B",
       "why": "single relayer key (v1)"
+    },
+    {
+      "validator": "0x544da507be6114d788ecab492ca6c4e3d13a5973",
+      "card_check": "0x9a42059F4e259E05c603cF25bF216EbC69dB8df2",
+      "why": "v1.1: an order settled by default when the third attestor was silent"
+    },
+    {
+      "validator": "0x9eaf306e31827d5802619f5f9c015cbe210a385d",
+      "card_check": "0x951a07813BFEFFc9E42a7d3005262760832Fee39",
+      "why": "the CardCheck it named described the v1.1 rule; no request named it"
     }
   ],
   "attestors": [
@@ -37,8 +47,8 @@
   "threshold": 2,
   "delay_seconds": 1800,
   "submitter": "0x7f34aACED2bCD095262FdC6B198ACeD6Ffcc74c0",
-  "validator": "0x544da507be6114d788ecab492ca6c4e3d13a5973",
-  "card_check": "0x9a42059F4e259E05c603cF25bF216EbC69dB8df2",
-  "gate_tx": "0x795dfd409b7b022c2d8cc3e3ffcebfb00eb6434fba6a9b912efb33545493f799",
-  "card_check_tx": "0x4ad315cddabc112b5b5c57060858585ba66ecb6c7a9a63a08be7e49f86bf226e"
+  "validator": "0xcbb285f8f8d5d36f45dba282f8029ea8097ce216",
+  "gate_tx": "0x29d5e3a1a9a3e88c04326c451d0f233377cd0345eb1f5db04deb57bf75c39e6a",
+  "card_check": "0x2a2BF618C4CaAe2a0479D5d85710a23aF68025Ca",
+  "card_check_tx": "0x809ed7002a5c9a151aec6ecceb75f1850c373170ebf811606928c4f8c4cd2e94"
 }

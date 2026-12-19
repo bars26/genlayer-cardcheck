@@ -37,7 +37,7 @@
           <li><b>1 · The request</b><span>The agent's owner calls validationRequest on Base, naming CardCheckValidator and committing to the file's keccak-256.</span></li>
           <li><b>2 · GenLayer reads</b><span>Validators read the request, the file, each domain's backlink and each live endpoint, and must agree on all of it.</span></li>
           <li><b>3 · The score</b><span>Domains that do not claim the agent give 0. Otherwise: live endpoints and whether their tools deliver what the file says.</span></li>
-          <li><b>4 · Back on Base</b><span>Two of three attestors, each reading the result on GenLayer, sign its sha256. It waits 30 minutes, when any one attestor can veto it, then CardCheckValidator answers in the Validation Registry.</span></li>
+          <li><b>4 · Back on Base</b><span>Two of three attestors, each reading the result on GenLayer, sign its sha256. It waits 30 minutes, the third attestor reads GenLayer too and confirms it, and CardCheckValidator answers in the Validation Registry.</span></li>
         </ol>
         <p class="addrs" id="addrs"></p>
       </section>
@@ -60,7 +60,7 @@
         <p class="muted" id="stats"></p>
         <table><thead><tr><th>Agent</th><th>Score</th><th>Why</th><th>Checked</th></tr></thead><tbody id="checks"></tbody></table>
         <h2 class="gap">Orders, on both chains</h2>
-        <p class="muted">Every result CardCheck recorded, and what CardCheckValidator on Base holds for the same number. No single key can queue an order: it takes two attestor signatures over the sha256 CardCheck stored, and a third attestor can veto a forged one during the 30-minute delay. A score counts as landed here only when Base holds the same sha256, the order is settled, and the Validation Registry holds the same score and evidence hash.</p>
+        <p class="muted">Every result CardCheck recorded, and what CardCheckValidator on Base holds for the same number. Two attestors sign an order into the queue over the sha256 CardCheck stored; it settles only when the third has found the same order on GenLayer and confirmed it, so a silent attestor holds a score back and never lets one through. A score counts as landed here only when the Validation Registry, read now, holds it from an order with the same sha256. If the registry holds anything GenLayer did not record, this page says so.</p>
         <table><thead><tr><th>#</th><th>Kind</th><th>Agent</th><th>Score</th><th>sha256 on GenLayer</th><th>On Base</th></tr></thead><tbody id="orders"></tbody></table>
       </section>
 
@@ -76,8 +76,8 @@
           <li id="s2"><div><b>Point it at a registration file</b> <span class="net">Base Sepolia · optional</span><br /><span class="muted small" id="s2-text">Sets the agent's URI to the sandbox file for its id. Skip it if your agent already has a file.</span></div><button id="b-point" disabled class="ghost">Use sandbox file</button></li>
           <li id="s3"><div><b>Ask CardCheck</b> <span class="net">Base Sepolia</span><br /><span class="muted small" id="s3-text">validationRequest(CardCheckValidator, agent, request, keccak-256 of the request)</span></div><button id="b-ask" disabled>Request</button></li>
           <li id="s4"><div><b>GenLayer checks it</b> <span class="net">GenLayer Studio</span><br /><span class="muted small" id="s4-text">Anyone may send this: CardCheck reads the request from Base itself.</span></div><button id="b-check" disabled>Check</button></li>
-          <li id="s5"><div><b>Two attestors queue it on Base</b> <span class="net">Base Sepolia</span><br /><span class="muted small" id="s5-text">Attestors 1 and 2 each read the order on GenLayer, recompute its sha256 and sign; the order then waits 30 minutes, when any attestor can veto it.</span></div><button id="b-relay" disabled class="ghost">Queue now</button></li>
-          <li id="s6"><div><b>The score lands in the Validation Registry</b> <span class="net">Base Sepolia · after 30 min</span><br /><span class="muted small" id="s6-text">After the delay anyone settles the order with the fields CardCheck recorded.</span></div><button id="b-settle" disabled class="ghost">Settle</button></li>
+          <li id="s5"><div><b>Two attestors queue it on Base</b> <span class="net">Base Sepolia</span><br /><span class="muted small" id="s5-text">Attestors 1 and 2 each read the order on GenLayer, recompute its sha256 and sign; the order then waits 30 minutes, and any attestor can veto it until it settles.</span></div><button id="b-relay" disabled class="ghost">Queue now</button></li>
+          <li id="s6"><div><b>The score lands in the Validation Registry</b> <span class="net">Base Sepolia · after 30 min</span><br /><span class="muted small" id="s6-text">After the delay attestor 3, which did not queue it, must confirm the order. Then it settles, and this page reads the registry back.</span></div><button id="b-settle" disabled class="ghost">Settle</button></li>
         </ol>
         <h2 class="gap" style="font-size:20px">Check any request</h2>
         <p class="muted">Paste the Base Sepolia transaction that called validationRequest for CardCheckValidator

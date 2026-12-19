@@ -18,16 +18,16 @@ const out = ["# Live run", ""];
 out.push(
   "Run by `scripts/demo.mjs` with throwaway accounts on two test networks: GenLayer Studio and Base Sepolia.",
   "**owner** owns the three demo agents and asks for validation; **scout** calls CardCheck; **attestor1** and **attestor2** read each",
-  "order on GenLayer and sign its sha256; **attestor3** is the watcher that vetoes forged orders; **relayer** only sends",
+  "order on GenLayer and sign its sha256; **attestor3** confirms what GenLayer recorded and vetoes the rest; **relayer** only sends",
   "signed orders and settles them (gas, no say). In this demo one person holds all three attestor keys; the contract",
-  "enforces the threshold whoever holds them.",
+  "enforces the numbers whoever holds them.",
   "",
   `- CardCheck (GenLayer Studio): ${gad(d.card_check)}. Check its code: \`node scripts/verify-code.mjs ${d.card_check}\`.`,
-  `- CardCheckValidator (Base Sepolia): ${bad(d.validator)}: ${d.threshold} of ${d.attestors.length} attestors (${d.attestors.map((a) => `\`${a}\``).join(", ")}) must sign; an order waits ${d.delay_seconds / 60} minutes, when any one attestor can veto it.`,
+  `- CardCheckValidator (Base Sepolia): ${bad(d.validator)}: ${d.threshold} of ${d.attestors.length} attestors (${d.attestors.map((a) => `\`${a}\``).join(", ")}) must sign; an order waits ${d.delay_seconds / 60} minutes and settles only with the confirmation of an attestor that did not queue it; any one attestor can veto it until then.`,
   `- ERC-8004 Identity Registry: ${bad(d.identity_registry)}; Validation Registry: ${bad(d.validation_registry)}.`,
   `- Demo agents: ${Object.entries(d.agents).map(([k, a]) => `${k} #${a.id}`).join(", ")}, files on [${run.site.replace("https://", "")}](${run.site}).`,
   "",
-  "The run comes from [`demo-run.json`](demo-run.json).",
+  `The run comes from [\`demo-run.json\`](demo-run.json).${run.interruption ? ` ${run.interruption}` : ""}`,
   ""
 );
 for (const s of run.steps) {

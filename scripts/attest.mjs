@@ -3,8 +3,8 @@
 //
 //   node scripts/attest.mjs <seq> <attestor key name>     prints the signature
 //
-// CardCheckValidator queues an order only with signatures from 2 of its 3 attestors, and any one attestor can veto a
-// queued order during the delay (scripts/watch.mjs).
+// CardCheckValidator queues an order only with signatures from 2 of its 3 attestors, and settles it only with the
+// confirmation of one that did not sign it into the queue (scripts/watch.mjs, attestor-site/api/confirm.ts).
 
 import { createHash } from "crypto";
 import { createClient } from "genlayer-js";
@@ -24,6 +24,13 @@ export const attestationOf = (validator, hash, chainId = CHAIN_ID) =>
   keccak256(encodeAbiParameters(
     [{ type: "string" }, { type: "uint256" }, { type: "address" }, { type: "bytes32" }],
     ["CardCheck order", BigInt(chainId), validator, hash],
+  ));
+
+/** CardCheckValidator.confirmation(hash): what an attestor that did not queue the order signs to let it settle. */
+export const confirmationOf = (validator, hash, chainId = CHAIN_ID) =>
+  keccak256(encodeAbiParameters(
+    [{ type: "string" }, { type: "uint256" }, { type: "address" }, { type: "bytes32" }],
+    ["CardCheck confirmation", BigInt(chainId), validator, hash],
   ));
 
 export const studio = () => createClient({ chain: studionet, endpoint: "https://studio.genlayer.com/api" });
@@ -61,6 +68,21 @@ export async function attest({ key, gl = studio(), cardCheck, validator, seq }) 
   const hash = verifiedHash(o);
   const signature = await privateKeyToAccount(key).signMessage({ message: { raw: attestationOf(validator, hash) } });
   return { order: o, hash, signature };
+}
+
+/** Why the order queued on Base as `baseHash` is not CardCheck's order `seq`, or "" when it is. */
+export function mismatch(o, seq, baseHash) {
+  if (!o) return `CardCheck has no order ${seq}`;
+  if (sha256hex(canonicalOf(o)) !== String(o.hash).toLowerCase()) return `CardCheck's order ${seq} does not hash to its stored hash`;
+  if (String(o.hash).toLowerCase() !== String(baseHash).toLowerCase()) return `CardCheck recorded ${o.hash} for order ${seq}`;
+  return "";
+}
+
+/** Signs the confirmation of the order queued on Base as `baseHash`, only if CardCheck recorded exactly that order. */
+export async function confirm({ key, o, validator, seq, baseHash }) {
+  const why = mismatch(o, seq, baseHash);
+  if (why) throw new Error(`not confirming: ${why}`);
+  return privateKeyToAccount(key).signMessage({ message: { raw: confirmationOf(validator, baseHash) } });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

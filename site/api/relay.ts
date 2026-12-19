@@ -1,12 +1,13 @@
 // Carries CardCheck's orders from GenLayer Studio to CardCheckValidator on Base Sepolia:
 //   queue  - each new order (and each vetoed number again), with signatures from attestors 1 and 2. Each attestor reads
 //            the order from GenLayer and recomputes the sha256 of its canonical text before signing.
-//   settle - each queued order whose 30-minute delay is over, with the fields CardCheck recorded.
+//   settle - each queued order whose 30-minute delay is over, with the fields CardCheck recorded and the confirmation of
+//            attestor 3, asked from its own deployment (attestor-site/api/confirm.ts). Without it nothing settles.
 //
 // Anyone may trigger it (the site does after a check). CardCheckValidator checks the signatures and hashes itself, so
 // the submitting key (SUBMITTER_KEY, gas only) has no say. In this demo the two signing attestors (ATTESTOR1_KEY,
-// ATTESTOR2_KEY) run here; attestor 3, the watcher that vetoes forged orders, runs elsewhere (scripts/watch.mjs and the
-// repository's scheduled workflow). Independent operators would each run their own attestor.
+// ATTESTOR2_KEY) run here; attestor 3 holds its own key elsewhere and vetoes what CardCheck did not record. Independent
+// operators would each run their own attestor.
 
 import { createPublicClient, createWalletClient, encodeAbiParameters, http, keccak256, sha256, toBytes, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -15,8 +16,9 @@ import { createClient } from "genlayer-js";
 import { studionet } from "genlayer-js/chains";
 
 // Self-contained on purpose (no imports from ../src): kept in sync with src/config.ts.
-const CARD_CHECK = "0x9a42059F4e259E05c603cF25bF216EbC69dB8df2"; // GenLayer Studio
-const VALIDATOR = "0x544da507be6114d788ecab492ca6c4e3d13a5973"; // Base Sepolia
+const CARD_CHECK = "0x2a2BF618C4CaAe2a0479D5d85710a23aF68025Ca"; // GenLayer Studio
+const VALIDATOR = "0xcbb285f8f8d5d36f45dba282f8029ea8097ce216"; // Base Sepolia
+const ATTESTOR3 = "https://cardcheck-attestor3-bars26.vercel.app/api/confirm";
 const STUDIO_RPC = "https://studio.genlayer.com/api";
 const orderInputs = [{ name: "seq", type: "uint64" }, { name: "requestHash", type: "bytes32" }, { name: "response", type: "uint8" },
   { name: "responseURI", type: "string" }, { name: "responseHash", type: "bytes32" }, { name: "tag", type: "string" }] as const;
@@ -26,7 +28,7 @@ const abi = [
   { type: "function", name: "state", stateMutability: "view", inputs: [{ type: "uint64" }], outputs: [{ type: "uint8" }] },
   { type: "function", name: "readyAt", stateMutability: "view", inputs: [{ type: "uint64" }], outputs: [{ type: "uint64" }] },
   { type: "function", name: "queue", stateMutability: "nonpayable", inputs: [...orderInputs, { name: "signatures", type: "bytes[]" }], outputs: [{ type: "bytes32" }] },
-  { type: "function", name: "settle", stateMutability: "nonpayable", inputs: orderInputs, outputs: [{ type: "bool" }] },
+  { type: "function", name: "settle", stateMutability: "nonpayable", inputs: [...orderInputs, { name: "confirmed", type: "bytes" }], outputs: [{ type: "bool" }] },
 ] as const;
 
 type Order = { seq: number; request_hash: Hex; response: number; response_uri: string; response_hash: Hex; tag: string; hash: string };
@@ -67,6 +69,15 @@ export async function POST() {
   const view = (functionName: "orderHash" | "state" | "readyAt", seq: number) =>
     base.readContract({ address: VALIDATOR, abi, functionName, args: [BigInt(seq)] });
 
+  /** Attestor 3's confirmation of a queued order; it vetoes the order instead when GenLayer has another one. */
+  const askThird = async (seq: number): Promise<Hex> => {
+    const res = await fetch(`${ATTESTOR3}?seq=${seq}`, { signal: AbortSignal.timeout(20_000) });
+    const r: any = await res.json().catch(() => ({}));
+    if (r.vetoed) throw new Error(`attestor 3 vetoed it: ${r.vetoed}`);
+    if (!/^0x[0-9a-fA-F]{130}$/.test(r.signature ?? "")) throw new Error(`attestor 3 has not confirmed it${r.error ? `: ${r.error}` : ""}`);
+    return r.signature;
+  };
+
   const done: { step: string; seq: number; tx?: string; error?: string }[] = [];
   const queue = async (seq: number) => {
     try {
@@ -87,19 +98,23 @@ export async function POST() {
   for (let seq = Math.max(0, next - 40); seq < next; seq++) {
     const st = Number(await view("state", seq));
     if (st === 4 && (await read(seq))) await queue(seq);
-    if (st !== 1 || Number(await view("readyAt", seq)) > now) continue;
+    if (st !== 1) continue;
     const o = await read(seq);
     if (!o || sha(canonical(o)) !== String(await view("orderHash", seq)).toLowerCase()) {
-      done.push({ step: "settle", seq, error: "the order on Base is not the order CardCheck recorded" });
+      // Attestor 3 sees the same difference and vetoes the order, which frees the number.
+      const why = await askThird(seq).then(() => "", (e) => String(e?.message || e).slice(0, 160));
+      done.push({ step: "settle", seq, error: `the order on Base is not the order CardCheck recorded (${why || "attestor 3 confirmed it"})` });
       continue;
     }
+    if (Number(await view("readyAt", seq)) > now) continue;
     try {
+      const confirmed = await askThird(seq);
       const tx = await wallet.writeContract({ address: VALIDATOR, abi, functionName: "settle",
-        args: [BigInt(seq), o.request_hash, o.response, o.response_uri, o.response_hash, o.tag] });
+        args: [BigInt(seq), o.request_hash, o.response, o.response_uri, o.response_hash, o.tag, confirmed] });
       await base.waitForTransactionReceipt({ hash: tx });
       done.push({ step: "settled", seq, tx });
     } catch (err: any) {
-      done.push({ step: "settle", seq, error: String(err?.shortMessage || err).slice(0, 200) });
+      done.push({ step: "settle", seq, error: String(err?.shortMessage || err?.message || err).slice(0, 200) });
     }
   }
   // Queue new orders.

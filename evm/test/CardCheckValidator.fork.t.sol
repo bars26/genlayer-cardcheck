@@ -32,7 +32,7 @@ contract CardCheckValidatorForkTest is Test {
         assertTrue(ok);
         _queue(v, 0, req, 85, "data:,{}");
         vm.warp(block.timestamp + 3600);
-        assertTrue(v.settle(0, req, 85, "data:,{}", bytes32(uint256(1)), "cardcheck-v1"));
+        assertTrue(_settle(v, 0, req, 85, "data:,{}"));
         _status(req, address(v), agentId);
         (bool ok2, bytes memory out) = address(VALIDATION).staticcall(
             abi.encodeWithSignature("getSummary(uint256,address[],bytes32)", agentId, _one(address(v)), bytes32("cardcheck-v1"))
@@ -50,7 +50,7 @@ contract CardCheckValidatorForkTest is Test {
         assertTrue(ok);
         _queue(v, 1, other, 10, "x");
         vm.warp(block.timestamp + 3600);
-        assertFalse(v.settle(1, other, 10, "x", bytes32(uint256(1)), "cardcheck-v1"));
+        assertFalse(_settle(v, 1, other, 10, "x"));
         assertEq(v.refused(1), "the request names another validator");
     }
 
@@ -75,6 +75,21 @@ contract CardCheckValidatorForkTest is Test {
             s[i] = abi.encodePacked(r, ss, vv);
         }
         v.queue(seq, req, response, uri, bytes32(uint256(1)), "cardcheck-v1", s);
+    }
+
+    function _settle(CardCheckValidator v, uint64 seq, bytes32 req, uint8 response, string memory uri)
+        internal
+        returns (bool)
+    {
+        bytes memory c = _confirm(v, seq);
+        return v.settle(seq, req, response, uri, bytes32(uint256(1)), "cardcheck-v1", c);
+    }
+
+    /// The third attestor confirms the queued order.
+    function _confirm(CardCheckValidator v, uint64 seq) internal view returns (bytes memory) {
+        bytes32 d = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", v.confirmation(v.orderHash(seq))));
+        (uint8 vv, bytes32 r, bytes32 s) = vm.sign(_pk(2), d);
+        return abi.encodePacked(r, s, vv);
     }
 
     function _one(address a) internal pure returns (address[] memory r) {
